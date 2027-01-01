@@ -25,7 +25,7 @@ enum Review {
 
     private static func makeAndOpenDiff(root: String, name: String) -> Outcome {
         guard Git.root(at: root) != nil else { return .notGit }
-        guard let text = diffText(root: root) else { return .failed("git diff timed out") }
+        guard let text = diffText(root: root) else { return .failed(L10n.t("git diff timed out", "git diff 超时")) }
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return .noChanges }
         return write(text, name: name)
     }
@@ -73,7 +73,7 @@ enum Review {
             }
         }
         _ = sem.wait(timeout: .now() + 5)
-        return ok ? .opened : .failed("Couldn't open the diff")
+        return ok ? .opened : .failed(L10n.t("Couldn't open the diff", "无法打开改动对比"))
     }
 
     private static func cleanOldDiffs() {
@@ -94,7 +94,7 @@ enum Review {
                 let line = SessionStore.plain(m).split(separator: "\n").first.map(String.init) ?? ""
                 if !line.isEmpty { return ToolInfo.clip(line, 72) }
             }
-            return ToolInfo.clip(ToolInfo.firstLine(s.lastPrompt.isEmpty ? "Update \(s.projectName)" : s.lastPrompt), 72)
+            return ToolInfo.clip(ToolInfo.firstLine(s.lastPrompt.isEmpty ? L10n.t("Update \(s.projectName)", "更新 \(s.projectName)") : s.lastPrompt), 72)
         }()
         var out = headline
         let root = s.projectRoot.isEmpty ? s.cwd : s.projectRoot

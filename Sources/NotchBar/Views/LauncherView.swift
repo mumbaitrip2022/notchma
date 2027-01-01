@@ -52,7 +52,7 @@ struct LauncherView: View {
                     .fixedSize()
                 }
 
-                row("Agent") {
+                row(L10n.Launcher.agent) {
                     HStack(spacing: 6) {
                         ForEach(Agent.allCases) { a in
                             let available = launcher.cli[a] != nil
@@ -68,8 +68,8 @@ struct LauncherView: View {
                             }
                             .buttonStyle(.plain)
                             .disabled(!available)
-                            .help(available ? "Start \(a.name)"
-                                  : (launcher.cliChecked ? "\(Launcher.commands[a] ?? a.rawValue) isn't installed" : "Checking…"))
+                            .help(available ? L10n.Launcher.startAgentHelp(a.name)
+                                  : (launcher.cliChecked ? L10n.Launcher.notInstalledHelp(Launcher.commands[a] ?? a.rawValue) : L10n.Common.checking))
                         }
                     }
                 }
@@ -80,8 +80,8 @@ struct LauncherView: View {
                             .help(L10n.Launcher.ownWorktreeHelp)
                             .disabled(Git.root(at: project) == nil)
                         if let reset = nextReset {
-                            Toggle(L10n.t("Start at reset (\(Fmt.clock(reset)))", "重置时启动 (\(Fmt.clock(reset)))"), isOn: $atReset)
-                                .help(L10n.t("Start automatically when \(agent.shortName)'s usage window resets", "在 \(agent.shortName) 额度重置时自动启动"))
+                            Toggle(L10n.Launcher.atReset(Fmt.clock(reset)), isOn: $atReset)
+                                .help(L10n.Launcher.atResetHelp(agent.shortName))
                         }
                     }
                     .toggleStyle(.checkbox)
@@ -101,11 +101,11 @@ struct LauncherView: View {
 
                 HStack {
                     if !launcher.scheduled.isEmpty {
-                        Text("\(launcher.scheduled.count) scheduled").font(.system(size: 11.5)).foregroundStyle(Palette.text3)
+                        Text(L10n.Launcher.scheduledCount(launcher.scheduled.count)).font(.system(size: 11.5)).foregroundStyle(Palette.text3)
                     }
                     Spacer()
                     Button(action: start) {
-                        Text(atReset && nextReset != nil ? L10n.t("Schedule", "定时启动") : L10n.Launcher.start).frame(minWidth: 70)
+                        Text(atReset && nextReset != nil ? L10n.Launcher.schedule : L10n.Launcher.start).frame(minWidth: 70)
                     }
                     .buttonStyle(NBButtonStyle(kind: .primary))
                     .disabled(!canStart)
@@ -179,7 +179,7 @@ struct LauncherView: View {
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
-        panel.prompt = "Choose"
+        panel.prompt = L10n.t("Choose", "选择")
         NSApp.activate(ignoringOtherApps: true)
         if panel.runModal() == .OK, let url = panel.url {
             project = url.path

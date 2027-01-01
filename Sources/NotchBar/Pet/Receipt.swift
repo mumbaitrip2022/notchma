@@ -49,14 +49,14 @@ struct ReceiptContent: Equatable {
                 l.append(.row(L10n.Pet.tests, day.testsFailed > 0 ? "\(day.testsPassed) ✓  \(day.testsFailed) ✗" : "\(day.testsPassed.formatted()) ✓"))
             }
             if day.allowed + day.denied > 0 {
-                l.append(.row(L10n.Pet.youApproved, day.denied > 0 ? L10n.t("\(day.allowed)  denied \(day.denied)", "\(day.allowed) 通过 / \(day.denied) 拒绝") : "\(day.allowed)"))
+                l.append(.row(L10n.Pet.youApproved, day.denied > 0 ? L10n.Pet.deniedInline(day.allowed, day.denied) : "\(day.allowed)"))
             }
-            add(L10n.t("auto approved", "自动放行"), day.autoAllowed)
+            add(L10n.Pet.autoApproved, day.autoAllowed)
             add(L10n.Pet.tokens, day.tokens, Fmt.tokens(day.tokens))
             l.append(.rule)
             if let cost = day.cost, cost > 0 {
                 l.append(.bold(L10n.Pet.total, String(format: "$%.2f", cost)))
-                l.append(.center(L10n.t("api value. your plan covers it", "按 API 折算，订阅套餐内不另收费")))
+                l.append(.center(L10n.Pet.apiValueNote))
             } else {
                 l.append(.bold(L10n.Pet.total, L10n.t("\(day.tasks) task\(day.tasks == 1 ? "" : "s")", "\(day.tasks) 项任务")))
             }
@@ -64,8 +64,8 @@ struct ReceiptContent: Equatable {
             if let p = day.topProject { l.append(.row(L10n.Pet.topProject, ToolInfo.clip(p, 18))) }
             if day.longest >= 60 { l.append(.row(L10n.Pet.longestTask, Self.duration(day.longest))) }
             if streak >= 2 { l.append(.row(L10n.Pet.streak, L10n.Pet.streakVal(streak))) }
-            if streak >= 100 { l.append(.center(L10n.t("★ ★ century club ★ ★", "★ ★ 百日成就 ★ ★"))) }
-            else if streak >= 30 { l.append(.center(L10n.t("★ golden streak ★", "★ 金色连胜 ★"))) }
+            if streak >= 100 { l.append(.center(L10n.Pet.centuryClub)) }
+            else if streak >= 30 { l.append(.center(L10n.Pet.goldenStreak)) }
         }
         l.append(.gap)
         l.append(.barcode(day.signature))
@@ -74,7 +74,7 @@ struct ReceiptContent: Equatable {
         l.append(.center(L10n.Pet.thankYou))
         l.append(.gap)
         l.append(.center("mumbaitrip2022.github.io/notchma"))
-        return ReceiptContent(lines: l, number: number, signature: day.signature + petName + "\(streak)" + (L10n.isChinese ? "zh" : "en"))
+        return ReceiptContent(lines: l, number: number, signature: day.signature + petName + "\(streak)")
     }
 
     /// One line that sums up the day, picked from what actually happened.
@@ -389,9 +389,9 @@ struct ReceiptShareCard: View {
             ReceiptPaper(content: content, pose: pose)
                 .padding(.top, -3)
             HStack(spacing: 6) {
-                Text("\(petName) · lvl \(max(level, 1))")
+                Text("\(petName) · \(L10n.Pet.levelTag(max(level, 1)))")
                     .foregroundStyle(.white.opacity(0.8))
-                Text("printed from my notch").foregroundStyle(.white.opacity(0.45))
+                Text(L10n.t("printed from my notch", "打印自我的刘海")).foregroundStyle(.white.opacity(0.45))
             }
             .font(.system(size: 11, weight: .semibold, design: .rounded))
             .padding(.top, 16)

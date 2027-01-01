@@ -27,9 +27,12 @@ struct CompactQuotaBadges: View {
         .fixedSize(horizontal: true, vertical: false)
     }
 
-    static func estimatedWidth(for count: Int) -> CGFloat {
-        guard count > 0 else { return 0 }
-        return CGFloat(count) * 44 + CGFloat(max(0, count - 1)) * 5 + 10
+    static func estimatedWidth(for badges: [CompactQuotaBadge]) -> CGFloat {
+        guard !badges.isEmpty else { return 0 }
+        let widths = badges.map { badge -> CGFloat in
+            String(Int(badge.usedPercent.rounded())).count >= 3 ? 50 : 44
+        }
+        return widths.reduce(0, +) + CGFloat(badges.count - 1) * 5 + 10
     }
 }
 

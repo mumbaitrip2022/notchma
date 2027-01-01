@@ -118,13 +118,13 @@ final class LidGuard: ObservableObject {
         // Let the UI show "Setting up…" before the password sheet takes over.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
             guard let self else { return }
-            let result = Self.runAsAdmin(script, prompt: "NotchBar wants to keep your Mac awake with the lid closed. You only need to do this once.")
+            let result = Self.runAsAdmin(script, prompt: L10n.t("NotchBar wants to keep your Mac awake with the lid closed. You only need to do this once.", "NotchBar 想在合盖时也保持 Mac 唤醒，只需授权一次。"))
             self.refreshInstalled()
             switch result {
             case .ok where self.installed: self.phase = .idle
             case .cancelled: self.phase = .idle
             case let .failed(m): self.phase = .failed(m)
-            default: self.phase = .failed("The helper didn't install. Try again?")
+            default: self.phase = .failed(L10n.t("The helper didn't install. Try again?", "合盖助手未安装成功，要重试吗？"))
             }
             done(self.installed)
         }
@@ -134,7 +134,7 @@ final class LidGuard: ObservableObject {
     @discardableResult
     func uninstall() -> Bool {
         setHolding(false)
-        let ok = Self.runAsAdmin(Self.removeScript, prompt: "NotchBar wants to remove its closed-lid helper.") == .ok
+        let ok = Self.runAsAdmin(Self.removeScript, prompt: L10n.t("NotchBar wants to remove its closed-lid helper.", "NotchBar 想移除合盖助手。")) == .ok
         refreshInstalled()
         return ok
     }
@@ -228,7 +228,7 @@ final class LidGuard: ObservableObject {
         if (err[NSAppleScript.errorNumber] as? Int) == -128 { return .cancelled }
         let msg = err[NSAppleScript.errorMessage] as? String ?? "Unknown error"
         NSLog("NotchBar: closed-lid helper: \(msg)")
-        return .failed("Setup didn't finish. Try again?")
+        return .failed(L10n.t("Setup didn't finish. Try again?", "设置未完成，要重试吗？"))
     }
 
     // MARK: hardware

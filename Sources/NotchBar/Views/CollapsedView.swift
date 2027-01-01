@@ -22,7 +22,7 @@ struct CollapsedView: View {
                 PetView(brain: pet, pixel: px, roams: true, ground: ui.bandHeight >= 30 ? 1 : 0,
                         hiddenWidth: ui.hardwareNotchWidth)
                     .padding(.horizontal, 4)
-                    .padding(.trailing, badges.isEmpty ? 0 : CompactQuotaBadges.estimatedWidth(for: badges.count))
+                    .padding(.trailing, badges.isEmpty ? 0 : CompactQuotaBadges.estimatedWidth(for: badges))
                 if !badges.isEmpty {
                     HStack(spacing: 0) {
                         Spacer(minLength: 0)
@@ -183,7 +183,7 @@ struct CollapsedView: View {
             HStack(spacing: 7) {
                 if let ci = store.liveCI?.ci {
                     CIGlimpseMark(state: ci.overall, size: 13)
-                        .help("CI is running")
+                        .help(L10n.Status.ciIsRunning)
                         .transition(.scale.combined(with: .opacity))
                 }
                 if let p = s.planProgress {

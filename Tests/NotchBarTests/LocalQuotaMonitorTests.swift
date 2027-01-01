@@ -106,6 +106,82 @@ final class LocalQuotaMonitorTests: XCTestCase {
         XCTAssertEqual(badges.map { Int($0.usedPercent.rounded()) }, [28, 36])
     }
 
+
+    func testHugeResetEpochAndCountdownDoNotTrap() {
+        let now = Date(timeIntervalSince1970: 1_798_241_000)
+        let json = #"{"gemini":{"five_hour":{"used_percent":10,"reset_epoch":1e300}}}"#
+        let items = LocalQuotaMonitor.parseAntigravity(data: Data(json.utf8), now: now)
+        XCTAssertEqual(items.count, 1)
+        XCTAssertNil(items[0].displayResetText(now: now))
+        XCTAssertNil(LocalQuotaItem.formatCountdown(to: Date(timeIntervalSince1970: 1e300), now: now))
+        XCTAssertEqual(LocalQuotaItem.formatCountdown(to: now.addingTimeInterval(90), now: now), "1m")
+    }
+
+    func testResetAtFallbackAndResetInSeconds() {
+        let now = Date(timeIntervalSince1970: 1_798_241_000)
+        let future: Double = 1_798_257_987
+        let json = """
+        {"gemini":{"five_hour":{"used_percent":10,"reset_at":"not-a-date","reset_time":\(future)}}}
+        """.data(using: .utf8)!
+        let items = LocalQuotaMonitor.parseAntigravity(data: json, now: now)
+        XCTAssertEqual(items.first?.resetAt?.timeIntervalSince1970, future)
+
+        let flat = """
+        {"updated": 1798241000, "quota": {"gemini-5h": {"used_percent": 10, "reset_in_seconds": 3600}}}
+        """.data(using: .utf8)!
+        let relative = LocalQuotaMonitor.parseAntigravity(data: flat, now: now)
+        XCTAssertEqual(relative.first?.resetAt?.timeIntervalSince1970, 1_798_244_600)
+    }
+
+    func testBadgeWidthEstimateHandlesThreeDigits() {
+        let normal = CompactQuotaBadge(id: "g", tag: "G", usedPercent: 28.0, helpText: "")
+        let full = CompactQuotaBadge(id: "g", tag: "G", usedPercent: 100.0, helpText: "")
+        XCTAssertEqual(CompactQuotaBadges.estimatedWidth(for: []), 0)
+        XCTAssertEqual(CompactQuotaBadges.estimatedWidth(for: [normal]), 54)
+        XCTAssertEqual(CompactQuotaBadges.estimatedWidth(for: [full]), 60)
+    }
+
+    func testWatcherRearmsAfterDirectoryIsRecreated() throws {
+        let fm = FileManager.default
+        let dir = fm.temporaryDirectory
+            .appendingPathComponent("notchbar-quota-watch-\(UUID().uuidString)", isDirectory: true)
+        let file = dir.appendingPathComponent("antigravity.json")
+        defer { try? fm.removeItem(at: dir) }
+        try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+
+        func write(_ pct: Double) throws {
+            try Data(#"{"gemini":{"five_hour":{"used_percent":\#(pct)}}}"#.utf8).write(to: file)
+        }
+        func push(_ pct: Double, _ monitor: LocalQuotaMonitor) -> Bool {
+            let exp = expectation(description: "items usedPercent == \(pct)")
+            var tries = 0
+            func poll() {
+                if monitor.items.first?.usedPercent == pct || tries > 250 {
+                    exp.fulfill()
+                    return
+                }
+                tries += 1
+                if tries == 1 || tries % 10 == 0 { try? write(pct) }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.02, execute: poll)
+            }
+            DispatchQueue.main.async(execute: poll)
+            wait(for: [exp], timeout: 6)
+            return monitor.items.first?.usedPercent == pct
+        }
+
+        try write(20)
+        let monitor = LocalQuotaMonitor(directoryURL: dir)
+        XCTAssertEqual(monitor.items.first?.usedPercent, 20)
+        // Live update proves the directory watcher is attached.
+        XCTAssertTrue(push(33, monitor))
+
+        // Delete and recreate the watched folder: the new watcher must pick up changes.
+        try fm.removeItem(at: dir)
+        try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        XCTAssertTrue(push(55, monitor))
+        withExtendedLifetime(monitor) {}
+    }
+
     func testLocalizationDefaultsToEnglishAndSwitchesToChinese() {
         // Default under XCTest must stay English so upstream tests remain green.
         XCTAssertFalse(L10n.isChinese)

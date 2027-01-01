@@ -38,8 +38,8 @@ struct UpdateView: View {
     }
 
     private var title: String {
-        if justInstalled != nil && updater.release == nil { return "What's new" }
-        return updater.release == nil ? "Updates" : "New version"
+        if justInstalled != nil && updater.release == nil { return L10n.Update.whatsNewTitle }
+        return updater.release == nil ? L10n.Update.updatesTitle : L10n.Update.newVersionTitle
     }
 
     private var highlights: [String] {
@@ -89,17 +89,17 @@ struct UpdateView: View {
             let mb = r.size > 0 ? String(format: " · %.1f MB", Double(r.size) / 1_000_000) : ""
             return r.headline + mb
         }
-        if let j = justInstalled, j.version == updater.current { return "you're on the newest NotchBar ✨" }
+        if let j = justInstalled, j.version == updater.current { return L10n.Update.newestSubtitle }
         switch updater.phase {
-        case .checking: return "checking GitHub…"
-        case .upToDate: return "you're on the latest ✨"
-        default: return "NotchBar checks for updates once a day"
+        case .checking: return L10n.Update.checkingGitHub
+        case .upToDate: return L10n.Update.latestSubtitle
+        default: return L10n.Update.checksDaily
         }
     }
 
     private var whatsNew: some View {
         VStack(alignment: .leading, spacing: 7) {
-            Text("WHAT'S NEW")
+            Text(L10n.Update.whatsNewHeading)
                 .font(.system(size: 10.5, weight: .bold))
                 .tracking(0.8)
                 .foregroundStyle(Palette.text3)
@@ -119,34 +119,34 @@ struct UpdateView: View {
         switch updater.phase {
         case .available:
             HStack(spacing: 8) {
-                Button { updater.install() } label: { Label("Update and restart", systemImage: "arrow.down.circle.fill") }
+                Button { updater.install() } label: { Label(L10n.Update.installAndRelaunch, systemImage: "arrow.down.circle.fill") }
                     .buttonStyle(NBButtonStyle(kind: .primary))
-                Button("Later") { ui.page = .home }
+                Button(L10n.Update.later) { ui.page = .home }
                     .buttonStyle(NBButtonStyle(kind: .secondary))
                 Spacer()
                 if let r = updater.release {
                     Button { NSWorkspace.shared.open(r.pageURL) } label: {
-                        HStack(spacing: 4) { Text("Release notes"); Image(systemName: "arrow.up.right").font(.system(size: 10, weight: .bold)) }
+                        HStack(spacing: 4) { Text(L10n.Update.releaseNotes); Image(systemName: "arrow.up.right").font(.system(size: 10, weight: .bold)) }
                     }
                     .buttonStyle(NBButtonStyle(kind: .plain, compact: true))
                 }
             }
         case let .downloading(p):
-            progress(p, "downloading \(Int(p * 100))%")
+            progress(p, L10n.Update.downloading(Int(p * 100)))
         case .verifying:
-            progress(1, "checking it's the real deal 🔍")
+            progress(1, L10n.Update.verifying)
         case .installing:
-            progress(1, "swapping in the new version")
+            progress(1, L10n.Update.installing)
         case .relaunching:
-            progress(1, "see you in a sec 👋")
+            progress(1, L10n.Update.relaunching)
         case let .failed(message):
             VStack(alignment: .leading, spacing: 10) {
                 Text(message).font(.system(size: 12)).foregroundStyle(Color.danger)
                 HStack(spacing: 8) {
                     if updater.release != nil {
-                        Button("Try again") { updater.install() }.buttonStyle(NBButtonStyle(kind: .primary))
+                        Button(L10n.Update.tryAgain) { updater.install() }.buttonStyle(NBButtonStyle(kind: .primary))
                     }
-                    Button("Open release page") {
+                    Button(L10n.Update.openReleasePage) {
                         NSWorkspace.shared.open(updater.release?.pageURL
                             ?? URL(string: "https://github.com/\(Updater.repo)/releases/latest")!)
                     }
@@ -156,10 +156,10 @@ struct UpdateView: View {
         case .checking:
             HStack(spacing: 8) {
                 ActivityRing(color: .white, size: 13).frame(width: 13, height: 13)
-                Text("checking…").font(.system(size: 12)).foregroundStyle(Palette.text2)
+                Text(L10n.Update.checking).font(.system(size: 12)).foregroundStyle(Palette.text2)
             }
         case .idle, .upToDate:
-            Button { updater.check(manual: true) } label: { Label("Check for updates", systemImage: "arrow.clockwise") }
+            Button { updater.check(manual: true) } label: { Label(L10n.Update.checkForUpdates, systemImage: "arrow.clockwise") }
                 .buttonStyle(NBButtonStyle(kind: .secondary))
         }
     }
@@ -195,6 +195,6 @@ struct UpdateChip: View {
             }
         }
         .buttonStyle(NBButtonStyle(kind: .secondary, compact: true))
-        .help("NotchBar \(version) is ready. Click to see what's new")
+        .help(L10n.Update.readyHelp(version))
     }
 }

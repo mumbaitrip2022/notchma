@@ -80,8 +80,9 @@ struct LocalQuotaItem: Equatable, Identifiable {
     }
 
     static func formatCountdown(to target: Date, now: Date) -> String? {
-        let seconds = Int(target.timeIntervalSince(now))
-        guard seconds > 0 else { return nil }
+        let interval = target.timeIntervalSince(now)
+        guard interval.isFinite, interval > 0, interval < Double(Int.max) else { return nil }
+        let seconds = Int(interval)
         let hours = seconds / 3600
         let minutes = (seconds % 3600) / 60
         if hours >= 24 {
@@ -139,18 +140,39 @@ final class LocalQuotaMonitor: ObservableObject {
 
     let directoryURL: URL
     private let queue = DispatchQueue(label: "notchbar.localquota", qos: .utility)
-    private var dirWatcher: DispatchSourceFileSystemObject?
+    private let queueKey = DispatchSpecificKey<UInt8>()
+    private struct Watch {
+        let source: DispatchSourceFileSystemObject
+        let inode: UInt64
+        let path: String
+    }
+    private var dirWatch: Watch?
+    private var fileWatches: [String: Watch] = [:]
+    private static let maxQuotaFileSize = 1_000_000
+    private static let quotaFiles = ["antigravity.json", "muse.json"]
 
     init(directoryURL: URL? = nil, watch: Bool = true) {
         self.directoryURL = directoryURL ?? Self.defaultDirectoryURL()
         self.items = Self.loadAll(in: self.directoryURL)
+        queue.setSpecific(key: queueKey, value: 1)
         if watch {
-            startWatchingIfPresent()
+            queue.async { [weak self] in self?.refreshWatchers() }
         }
     }
 
     deinit {
-        dirWatcher?.cancel()
+        if DispatchQueue.getSpecific(key: queueKey) != nil {
+            cancelWatchers()
+        } else {
+            queue.sync { self.cancelWatchers() }
+        }
+    }
+
+    private func cancelWatchers() {
+        dirWatch?.source.cancel()
+        dirWatch = nil
+        for w in fileWatches.values { w.source.cancel() }
+        fileWatches.removeAll()
     }
 
     static func defaultDirectoryURL() -> URL {
@@ -165,15 +187,8 @@ final class LocalQuotaMonitor: ObservableObject {
     func reload() {
         queue.async { [weak self] in
             guard let self else { return }
-            if self.dirWatcher == nil {
-                self.startWatchingIfPresent()
-            }
-            let loaded = Self.loadAll(in: self.directoryURL)
-            DispatchQueue.main.async {
-                if self.items != loaded {
-                    self.items = loaded
-                }
-            }
+            self.refreshWatchers()
+            self.loadAndPublish()
         }
     }
 
@@ -182,10 +197,49 @@ final class LocalQuotaMonitor: ObservableObject {
         items = Self.loadAll(in: directoryURL, now: now)
     }
 
-    private func startWatchingIfPresent() {
-        guard dirWatcher == nil else { return }
-        let fd = open(directoryURL.path, O_EVTONLY)
-        guard fd >= 0 else { return }
+    /// Watches the quotas folder (or its parent while the folder is gone) for entry changes,
+    /// plus each quota file's inode for in-place content edits. Re-arms after delete/recreate.
+    private func refreshWatchers() {
+        let dirPath = directoryURL.path
+        let dirExists = isDirectory(dirPath)
+        let watchPath = dirExists ? dirPath : directoryURL.deletingLastPathComponent().path
+        if let inode = Self.inode(ofPath: watchPath) {
+            if dirWatch?.path != watchPath || dirWatch?.inode != inode {
+                dirWatch?.source.cancel()
+                dirWatch = makeWatch(path: watchPath, inode: inode)
+            }
+        } else {
+            dirWatch?.source.cancel()
+            dirWatch = nil
+        }
+
+        for name in Self.quotaFiles {
+            let path = directoryURL.appendingPathComponent(name).path
+            let inode = dirExists ? Self.inode(ofPath: path) : nil
+            if let existing = fileWatches[name], let inode, existing.inode == inode {
+                continue
+            }
+            fileWatches[name]?.source.cancel()
+            fileWatches[name] = nil
+            if let inode, let w = makeWatch(path: path, inode: inode) {
+                fileWatches[name] = w
+            }
+        }
+    }
+
+    private func isDirectory(_ path: String) -> Bool {
+        var isDir: ObjCBool = false
+        return FileManager.default.fileExists(atPath: path, isDirectory: &isDir) && isDir.boolValue
+    }
+
+    private static func inode(ofPath path: String) -> UInt64? {
+        let attrs = try? FileManager.default.attributesOfItem(atPath: path)
+        return (attrs?[.systemFileNumber] as? NSNumber)?.uint64Value
+    }
+
+    private func makeWatch(path: String, inode: UInt64) -> Watch? {
+        let fd = open(path, O_EVTONLY)
+        guard fd >= 0 else { return nil }
         let src = DispatchSource.makeFileSystemObjectSource(
             fileDescriptor: fd,
             eventMask: [.write, .rename, .extend, .attrib, .delete],
@@ -193,18 +247,23 @@ final class LocalQuotaMonitor: ObservableObject {
         )
         src.setEventHandler { [weak self] in
             guard let self else { return }
-            let loaded = Self.loadAll(in: self.directoryURL)
-            DispatchQueue.main.async {
-                if self.items != loaded {
-                    self.items = loaded
-                }
-            }
+            self.refreshWatchers()
+            self.loadAndPublish()
         }
         src.setCancelHandler {
             close(fd)
         }
         src.resume()
-        dirWatcher = src
+        return Watch(source: src, inode: inode, path: path)
+    }
+
+    private func loadAndPublish(now: Date = Date()) {
+        let loaded = Self.loadAll(in: directoryURL, now: now)
+        DispatchQueue.main.async {
+            if self.items != loaded {
+                self.items = loaded
+            }
+        }
     }
 
     /// Builds compact collapsed-notch badges grouped by provider.
@@ -237,16 +296,23 @@ final class LocalQuotaMonitor: ObservableObject {
         var result: [LocalQuotaItem] = []
 
         let agURL = directory.appendingPathComponent("antigravity.json")
-        if let data = try? Data(contentsOf: agURL) {
+        if let data = readData(at: agURL) {
             result.append(contentsOf: parseAntigravity(data: data, now: now))
         }
 
         let museURL = directory.appendingPathComponent("muse.json")
-        if let data = try? Data(contentsOf: museURL) {
+        if let data = readData(at: museURL) {
             result.append(contentsOf: parseMuse(data: data, now: now))
         }
 
         return result
+    }
+
+    /// Reads a quota file only when it is small enough to parse cheaply.
+    private static func readData(at url: URL) -> Data? {
+        guard let size = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize,
+              size <= maxQuotaFileSize else { return nil }
+        return try? Data(contentsOf: url)
     }
 
     /// Parses `antigravity.json`. Supports both:
@@ -354,11 +420,14 @@ final class LocalQuotaMonitor: ObservableObject {
         var epoch: Double?
         if let e = number(dict["reset_epoch"]) {
             epoch = e > 1e12 ? e / 1000 : e
-        } else if let iso = (dict["reset_at"] as? String) ?? (dict["reset_time"] as? String) {
+        }
+        if epoch == nil, let iso = (dict["reset_at"] as? String) ?? (dict["reset_time"] as? String) {
             epoch = parseISO8601(iso)
-        } else if let raw = number(dict["reset_time"]) {
+        }
+        if epoch == nil, let raw = number(dict["reset_time"]) {
             epoch = raw > 1e12 ? raw / 1000 : raw
-        } else if let remain = number(dict["reset_in_seconds"]), let base = updatedEpoch, base > 0 {
+        }
+        if epoch == nil, let remain = number(dict["reset_in_seconds"]), let base = updatedEpoch, base > 0 {
             epoch = base + remain
         }
         guard let epoch, epoch > now.timeIntervalSince1970 else { return nil }

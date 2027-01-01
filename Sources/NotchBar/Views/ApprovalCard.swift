@@ -135,7 +135,7 @@ struct ApprovalCard: View {
             }
             .buttonStyle(NBButtonStyle(kind: .plain))
             .keyboardShortcut(.cancelAction)
-            .help("Answer this one in \(agent == .cursor ? "Cursor" : "the terminal") instead")
+            .help(L10n.Approval.handBackHelp(agent == .cursor))
 
             Spacer()
 
@@ -217,7 +217,7 @@ struct PreviewBox: View {
                             DiffLine(sign: "+", text: l, color: .success)
                         }
                         if hidden > 0 {
-                            Text("\(hidden) more lines")
+                            Text(L10n.Approval.moreLines(hidden))
                                 .font(.system(size: 11, design: .monospaced))
                                 .foregroundStyle(Palette.text3)
                                 .padding(.top, 4).padding(.leading, 22)

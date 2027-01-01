@@ -183,8 +183,8 @@ struct ExpandedView: View {
     static func age(_ t: TimeInterval) -> String {
         let m = Int(t / 60)
         if m < 1 { return L10n.Common.justNow }
-        if m < 60 { return L10n.t("\(m)m", "\(m) 分钟") }
-        return L10n.t("\(m / 60)h \(m % 60)m", "\(m / 60)小时\(m % 60)分")
+        if m < 60 { return L10n.Home.ageMinutes(m) }
+        return L10n.Home.ageHoursMinutes(m / 60, m % 60)
     }
 
     private var headline: String {
@@ -303,7 +303,7 @@ struct SessionRow: View {
                     if queued {
                         Circle().fill(dotColor)
                             .frame(width: 6, height: 6)
-                            .help(yourTurn ? "Waiting on you" : "Finished, not reviewed yet")
+                            .help(yourTurn ? L10n.Home.waitingOnYouHelp : L10n.Home.finishedUnreviewedHelp)
                     }
                     Text(session.projectName)
                         .font(.system(size: 13, weight: .semibold))
@@ -359,13 +359,13 @@ struct SessionRow: View {
                             .foregroundStyle(Palette.text2)
                         ProgressRing(fraction: Double(p.done) / Double(max(p.total, 1)), size: 12)
                     }
-                    .help("Step \(min(p.done + 1, p.total)) of \(p.total) in its plan")
+                    .help(L10n.Home.planStepHelp(min(p.done + 1, p.total), p.total))
                 } else if session.status == .done, let cost = session.lastTask?.costUSD, cost > 0 {
                     Text(Fmt.cost(cost))
                         .font(.system(size: 11.5, weight: .medium))
                         .monospacedDigit()
                         .foregroundStyle(Palette.text2)
-                        .help("API-equivalent cost of the last task (not billed on Pro/Max)")
+                        .help(L10n.Home.costHelp)
                 } else {
                     ElapsedLabel(session: session)
                 }
@@ -380,7 +380,7 @@ struct SessionRow: View {
             }
             .buttonStyle(CircleIconButtonStyle())
             .opacity(hover || open ? 1 : 0.35)
-            .help(open ? "Hide details" : "Answer, review and next prompt")
+            .help(open ? L10n.Home.hideDetailsHelp : L10n.Home.answerReviewHelp)
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 9)
@@ -392,7 +392,7 @@ struct SessionRow: View {
         .contentShape(RoundedRectangle(cornerRadius: 15))
         .onHover { h in withAnimation(.easeOut(duration: 0.14)) { hover = h } }
         .onTapGesture(perform: onTap)
-        .help("Jump to \(session.agent == .cursor ? "Cursor" : "its terminal")")
+        .help(L10n.Home.jumpTo(session.agent == .cursor ? "Cursor" : L10n.Home.itsTerminal))
     }
 
     /// Amber: approve something. Blue: your reply. White: finished, not reviewed yet.
@@ -416,9 +416,9 @@ struct SessionRow: View {
             if let item = session.currentPlanItem, (item.activeText ?? item.text) != session.liveLine {
                 bits.append(item.activeText ?? item.text)
             }
-            if session.steps > 0 { bits.append("\(session.steps) step\(session.steps == 1 ? "" : "s")") }
-            if queuedFollowUp { bits.insert("follow-up queued", at: 0) }
-            if session.autoAllowed > 0 { bits.append("\(session.autoAllowed) auto-allowed") }
+            if session.steps > 0 { bits.append(L10n.Home.stepsCount(session.steps)) }
+            if queuedFollowUp { bits.insert(L10n.Home.followUpQueued, at: 0) }
+            if session.autoAllowed > 0 { bits.append(L10n.Home.autoAllowedCount(session.autoAllowed)) }
             if !bits.isEmpty { return bits.joined(separator: " · ") }
         }
         if session.status == .done, let r = session.lastTask {
@@ -492,16 +492,16 @@ struct SessionDetail: View {
             }
 
             HStack(spacing: 8) {
-                Button { actions.openDiff(session.id) } label: { Label("Open diff", systemImage: "plus.forwardslash.minus") }
+                Button { actions.openDiff(session.id) } label: { Label(L10n.Home.openDiff, systemImage: "plus.forwardslash.minus") }
                     .buttonStyle(NBButtonStyle(kind: .secondary, compact: true))
-                    .help("Open the project's uncommitted changes in your editor")
+                    .help(L10n.Home.openDiffHelp)
                 Button {
                     actions.copySummary(session.id)
                     copied = true
                     DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { copied = false }
-                } label: { Label(copied ? "Copied" : "Copy summary", systemImage: copied ? "checkmark" : "doc.on.doc") }
+                } label: { Label(copied ? L10n.Common.copied : L10n.Home.copySummary, systemImage: copied ? "checkmark" : "doc.on.doc") }
                     .buttonStyle(NBButtonStyle(kind: .secondary, compact: true))
-                    .help("Commit-style summary: what it did, files, tests")
+                    .help(L10n.Home.copySummaryHelp)
                 Spacer()
             }
 
@@ -510,12 +510,12 @@ struct SessionDetail: View {
                 HStack(spacing: 8) {
                     Image(systemName: "clock.arrow.circlepath").foregroundStyle(Color.success)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text("Queued, sends when it finishes").font(.system(size: 11, weight: .semibold))
+                        Text(L10n.Home.queuedHeader).font(.system(size: 11, weight: .semibold))
                             .foregroundStyle(Color.success)
                         Text(q).font(.system(size: 12)).foregroundStyle(.white).lineLimit(2)
                     }
                     Spacer(minLength: 6)
-                    Button("Edit") { store.cancelQueued(session.id); focused = true }
+                    Button(L10n.Common.edit) { store.cancelQueued(session.id); focused = true }
                         .buttonStyle(NBButtonStyle(kind: .secondary, compact: true))
                 }
                 .padding(10)
@@ -524,7 +524,7 @@ struct SessionDetail: View {
 
             // Next prompt: queue it while the agent works, or send it now.
             HStack(alignment: .bottom, spacing: 8) {
-                TextField(store.isBusy(session) ? "Follow-up for when it finishes…" : "Next prompt…",
+                TextField(store.isBusy(session) ? L10n.Home.followUpPlaceholder : L10n.Home.nextPromptPlaceholder,
                           text: draft, axis: .vertical)
                     .textFieldStyle(.plain)
                     .font(.system(size: 12.5))
@@ -561,7 +561,7 @@ struct SessionDetail: View {
     }
 
     private var deliveryHint: String {
-        store.isBusy(session) ? "Sends itself the moment it finishes. No copy paste needed"
+        store.isBusy(session) ? L10n.Home.queuedDeliveryHint
             : TerminalJump.deliveryHint(for: session, pasteAllowed: prefs.autoPaste)
     }
 
@@ -569,7 +569,7 @@ struct SessionDetail: View {
         var chips: [String] = []
         if let t = session.testResult { chips.append(t.summary) }
         if !session.editedFiles.isEmpty {
-            chips.append("\(session.editedFiles.count) file\(session.editedFiles.count == 1 ? "" : "s") edited")
+            chips.append(L10n.Home.filesEdited(session.editedFiles.count))
         }
         if session.status == .done, let r = session.lastTask {
             let s = Fmt.receipt(r, includeDuration: false)
@@ -777,10 +777,10 @@ struct KeepAwakeButton: View {
     }
 
     private var help: String {
-        if keepAwake.pausedForBattery { return "Battery's low, so your Mac can sleep. Plug in to keep your agents going" }
-        if lidReady { return "Keeping your Mac awake. Safe to close the lid" }
-        if let until = keepAwake.until { return "Keeping your Mac awake, " + KeepAwake.remaining(until: until) }
-        if on { return "Keeping your Mac awake while agents work" }
-        return "Keep awake: stay up while agents work, even with the lid closed"
+        if keepAwake.pausedForBattery { return L10n.KeepAwake.btnLowBatteryHelp }
+        if lidReady { return L10n.KeepAwake.btnLidReadyHelp }
+        if let until = keepAwake.until { return L10n.KeepAwake.btnUntilHelp(KeepAwake.remaining(until: until)) }
+        if on { return L10n.KeepAwake.btnAgentsHelp }
+        return L10n.KeepAwake.btnIdleHelp
     }
 }

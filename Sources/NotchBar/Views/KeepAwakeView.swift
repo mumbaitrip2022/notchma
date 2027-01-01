@@ -121,7 +121,7 @@ struct KeepAwakeView: View {
                 .frame(width: 38, height: 38)
                 .background(Circle().fill(lidActive ? green.opacity(0.18) : Palette.surface3))
             VStack(alignment: .leading, spacing: 2) {
-                Text("Keep going with the lid closed").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
+                Text(L10n.KeepAwake.lidClosed).font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
                 lidStatus
             }
             Spacer(minLength: 8)
@@ -142,23 +142,23 @@ struct KeepAwakeView: View {
         if case let .failed(m) = lid.phase {
             Text(m).font(.system(size: 12)).foregroundStyle(.orange)
         } else if lid.phase == .installing {
-            Text("Setting up, check for the password box").font(.system(size: 12)).foregroundStyle(Palette.text3)
+            Text(L10n.KeepAwake.lidSettingUp).font(.system(size: 12)).foregroundStyle(Palette.text3)
         } else if !(prefs.lidClosedAwake && lid.installed) {
-            Text("One switch. Your Mac asks for your password once.").font(.system(size: 12)).foregroundStyle(Palette.text3)
+            Text(L10n.KeepAwake.lidSwitchHint).font(.system(size: 12)).foregroundStyle(Palette.text3)
         } else if hot {
-            Text("Paused, your Mac is running hot").font(.system(size: 12)).foregroundStyle(.orange)
+            Text(L10n.KeepAwake.lidHot).font(.system(size: 12)).foregroundStyle(.orange)
         } else if lidActive {
             HStack(spacing: 6) {
                 Circle().fill(green).frame(width: 7, height: 7)
-                Text("Ready to close the lid").font(.system(size: 12, weight: .semibold)).foregroundStyle(green)
+                Text(L10n.KeepAwake.lidReady).font(.system(size: 12, weight: .semibold)).foregroundStyle(green)
             }
         } else if keepAwake.lidHeld {
             HStack(spacing: 6) {
                 ProgressView().controlSize(.mini)
-                Text("Getting ready, hold the lid a sec").font(.system(size: 12)).foregroundStyle(Palette.text3)
+                Text(L10n.KeepAwake.lidGettingReady).font(.system(size: 12)).foregroundStyle(Palette.text3)
             }
         } else {
-            Text("Kicks in whenever your Mac is kept awake").font(.system(size: 12)).foregroundStyle(Palette.text3)
+            Text(L10n.KeepAwake.lidKicksIn).font(.system(size: 12)).foregroundStyle(Palette.text3)
         }
     }
 
@@ -167,7 +167,7 @@ struct KeepAwakeView: View {
     private var autoCard: some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Stay awake while agents work").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
+                Text(L10n.KeepAwake.autoCardTitle).font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
                 Text(batteryLine).font(.system(size: 12)).foregroundStyle(Palette.text3)
             }
             Spacer(minLength: 8)
@@ -178,10 +178,8 @@ struct KeepAwakeView: View {
     }
 
     private var batteryLine: String {
-        let floor = prefs.awakeBatteryFloor
-        let rule = floor >= 100 ? "only stays up while plugged in" : "keeps going down to \(floor)%"
-        guard let b = KeepAwake.batteryLevel() else { return "Plugged in, so no battery limit" }
-        return (b.pluggedIn ? "Plugged in" : "Battery at \(b.percent)%") + ", " + rule
+        let b = KeepAwake.batteryLevel()
+        return L10n.KeepAwake.batterySummary(pluggedIn: b?.pluggedIn, percent: b?.percent, floor: prefs.awakeBatteryFloor)
     }
 }
 
@@ -200,6 +198,6 @@ struct NotchSwitch: ToggleStyle {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(.isToggle)
-        .accessibilityValue(configuration.isOn ? "On" : "Off")
+        .accessibilityValue(configuration.isOn ? L10n.t("On", "开") : L10n.t("Off", "关"))
     }
 }

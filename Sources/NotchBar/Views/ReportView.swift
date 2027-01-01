@@ -23,7 +23,7 @@ struct ReportView: View {
     private var title: String {
         let first = what.split(separator: "\n").first.map(String.init)?.trimmingCharacters(in: .whitespaces) ?? ""
         if !first.isEmpty { return String(first.prefix(80)) }
-        return crash != nil ? "NotchBar crashed" : "Problem report"
+        return crash != nil ? L10n.Report.fallbackCrash : L10n.Report.fallbackProblem
     }
 
     var body: some View {
@@ -34,7 +34,7 @@ struct ReportView: View {
                         .frame(width: 26, height: 26).contentShape(Circle())
                 }
                 .buttonStyle(CircleIconButtonStyle())
-                Text("Report a problem").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
+                Text(L10n.Report.title).font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
             } trailing: {
                 EmptyView()
             }
@@ -44,8 +44,7 @@ struct ReportView: View {
             VStack(alignment: .leading, spacing: 12) {
                 if let crash { crashCard(crash) }
 
-                TextField(crash != nil ? "What were you doing when it crashed? (optional)"
-                                       : "What happened, and what did you expect?",
+                TextField(crash != nil ? L10n.Report.crashPlaceholder : L10n.Report.normalPlaceholder,
                           text: $what, axis: .vertical)
                     .textFieldStyle(.plain)
                     .font(.system(size: 13))
@@ -57,14 +56,14 @@ struct ReportView: View {
                         .strokeBorder(focused ? Color.white.opacity(0.25) : Palette.hairline, lineWidth: 1))
 
                 VStack(alignment: .leading, spacing: 7) {
-                    Text("ADD TO THE REPORT")
+                    Text(L10n.Report.addToReport)
                         .font(.system(size: 10.5, weight: .bold)).tracking(0.8).foregroundStyle(Palette.text3)
                     HStack(spacing: 6) {
-                        chip("Mac and app info", "desktopcomputer", $parts.includeEnvironment)
-                        chip("Recent activity", "list.bullet.rectangle", $parts.includeActivity)
-                        if crash != nil { chip("Crash details", "exclamationmark.triangle", $parts.includeCrash) }
+                        chip(L10n.Report.chipEnv, "desktopcomputer", $parts.includeEnvironment)
+                        chip(L10n.Report.chipActivity, "list.bullet.rectangle", $parts.includeActivity)
+                        if crash != nil { chip(L10n.Report.chipCrash, "exclamationmark.triangle", $parts.includeCrash) }
                     }
-                    Text("Activity is event names and timings only. Never your prompts, commands, code or file paths.")
+                    Text(L10n.Report.privacyNote)
                         .font(.system(size: 11)).foregroundStyle(Palette.text3)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -73,7 +72,7 @@ struct ReportView: View {
                     HStack(spacing: 5) {
                         Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold))
                             .rotationEffect(.degrees(showPreview ? 90 : 0))
-                        Text(showPreview ? "Hide what's shared" : "See exactly what's shared")
+                        Text(showPreview ? L10n.Report.hidePreview : L10n.Report.showPreview)
                     }
                     .font(.system(size: 11.5, weight: .semibold))
                     .foregroundStyle(Palette.text2)
@@ -91,9 +90,9 @@ struct ReportView: View {
                 }
 
                 HStack(spacing: 8) {
-                    Button(action: openIssue) { Label("Open GitHub issue", systemImage: "arrow.up.right.square.fill") }
+                    Button(action: openIssue) { Label(L10n.Report.openGitHubIssue, systemImage: "arrow.up.right.square.fill") }
                         .buttonStyle(NBButtonStyle(kind: .primary))
-                    Button(action: copy) { Label("Copy", systemImage: "doc.on.doc") }
+                    Button(action: copy) { Label(L10n.Common.copy, systemImage: "doc.on.doc") }
                         .buttonStyle(NBButtonStyle(kind: .secondary))
                     Spacer(minLength: 6)
                     if let feedback {
@@ -101,7 +100,7 @@ struct ReportView: View {
                             .transition(.opacity)
                     }
                 }
-                Text("Nothing is sent until you press Submit on GitHub. No GitHub account? Copy it and send it any way you like.")
+                Text(L10n.Report.footerNote)
                     .font(.system(size: 11)).foregroundStyle(Palette.text3)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -123,9 +122,9 @@ struct ReportView: View {
                       pixel: 2, ink: .white, roams: false, ground: 1)
                 .frame(width: 32, height: 32)
             VStack(alignment: .leading, spacing: 3) {
-                Text("NotchBar crashed \(Self.ago(c.date)) 😵")
+                Text(L10n.Report.crashedAgo(Self.ago(c.date)))
                     .font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
-                Text(c.summary.isEmpty ? "macOS saved a crash report. It's included below." : c.summary)
+                Text(c.summary.isEmpty ? L10n.Report.crashSavedFallback : c.summary)
                     .font(.system(size: 11.5, design: .monospaced)).foregroundStyle(Palette.text2)
                     .lineLimit(2)
             }
@@ -158,13 +157,13 @@ struct ReportView: View {
         copyText()
         NSWorkspace.shared.open(url)
         DiagLog.log("report opened on GitHub")
-        say("opened GitHub. full report is on your clipboard too")
+        say(L10n.Report.openedFeedback)
         pet.pet()
     }
 
     private func copy() {
         copyText()
-        say("copied ✨")
+        say(L10n.Report.copiedFeedback)
     }
 
     private func copyText() {
@@ -180,9 +179,9 @@ struct ReportView: View {
 
     static func ago(_ d: Date) -> String {
         let m = Int(Date().timeIntervalSince(d) / 60)
-        if m < 2 { return "just now" }
-        if m < 60 { return "\(m) min ago" }
-        if m < 60 * 24 { return "\(m / 60)h ago" }
-        return "on " + DateFormatter.localizedString(from: d, dateStyle: .short, timeStyle: .none)
+        if m < 2 { return L10n.Common.justNow }
+        if m < 60 { return L10n.Report.minutesAgo(m) }
+        if m < 60 * 24 { return L10n.Report.hoursAgo(m / 60) }
+        return L10n.Report.onDate(DateFormatter.localizedString(from: d, dateStyle: .short, timeStyle: .none))
     }
 }

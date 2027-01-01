@@ -47,7 +47,7 @@ enum Agent: String, CaseIterable, Identifiable {
     }
 
     /// Where "hand back" decisions go.
-    var handBackLabel: String { self == .cursor ? L10n.t("In Cursor", "去 Cursor") : L10n.t("Terminal", "去终端") }
+    var handBackLabel: String { self == .cursor ? L10n.Status.handBackCursor : L10n.Status.handBackTerminal }
 
     var fallbackBundleIDs: [String] {
         switch self {
@@ -156,12 +156,12 @@ struct Session: Identifiable, Equatable {
 
     var statusText: String {
         switch status {
-        case .idle: return "Idle"
+        case .idle: return L10n.Status.statusIdle
         case .thinking: return liveLine
         case .tool: return liveLine
-        case let .needsApproval(tool): return "Needs approval · \(ToolInfo.displayName(tool))"
-        case .waitingForInput: return "Waiting for you"
-        case .done: return "Done"
+        case let .needsApproval(tool): return L10n.Status.statusNeedsApproval(ToolInfo.displayName(tool))
+        case .waitingForInput: return L10n.Status.waitingForYou
+        case .done: return L10n.Status.statusDone
         }
     }
 }
@@ -189,18 +189,18 @@ enum SessionAlert: Equatable {
 
     var text: String {
         switch self {
-        case let .stuck(m): return "May be stuck · quiet for \(m)m"
-        case let .looping(what, n): return "Looping · \(what) ×\(n)"
-        case let .failing(what, n): return "Failing · \(what) ×\(n)"
+        case let .stuck(m): return L10n.Status.alertStuck(m)
+        case let .looping(what, n): return L10n.Status.alertLooping(what, n)
+        case let .failing(what, n): return L10n.Status.alertFailing(what, n)
         }
     }
 
     /// Plain-language line for the alert banner.
     var detail: String {
         switch self {
-        case let .stuck(m): return "No activity for \(m) minutes"
-        case let .looping(what, n): return "Ran \(what) \(n) times in 10 minutes"
-        case let .failing(what, n): return "\(what) failed \(n) times in a row"
+        case let .stuck(m): return L10n.Status.alertStuckDetail(m)
+        case let .looping(what, n): return L10n.Status.alertLoopingDetail(what, n)
+        case let .failing(what, n): return L10n.Status.alertFailingDetail(what, n)
         }
     }
 }
@@ -251,27 +251,27 @@ enum ToolInfo {
 
     static func approvalVerb(_ tool: String) -> String {
         switch tool {
-        case "Bash": return "run a command"
-        case "Edit", "MultiEdit", "NotebookEdit", "apply_patch": return "edit a file"
-        case "Write": return "create a file"
-        case "WebFetch": return "fetch a page"
-        case "WebSearch": return "search the web"
-        default: return "use \(displayName(tool))"
+        case "Bash": return L10n.t("run a command", "运行命令")
+        case "Edit", "MultiEdit", "NotebookEdit", "apply_patch": return L10n.t("edit a file", "编辑文件")
+        case "Write": return L10n.t("create a file", "创建文件")
+        case "WebFetch": return L10n.t("fetch a page", "抓取网页")
+        case "WebSearch": return L10n.t("search the web", "联网搜索")
+        default: return L10n.t("use \(displayName(tool))", "使用 \(displayName(tool))")
         }
     }
 
     static func verb(for tool: String) -> String {
         switch tool {
-        case "Bash": return "Running"
-        case "Edit", "MultiEdit", "NotebookEdit", "apply_patch": return "Editing"
-        case "Write": return "Writing"
-        case "Read": return "Reading"
-        case "Grep", "Glob": return "Searching"
-        case "WebFetch": return "Fetching"
-        case "WebSearch": return "Searching web"
-        case "Task", "Agent": return "Running agent"
-        case "TodoWrite": return "Planning"
-        default: return "Using \(displayName(tool))"
+        case "Bash": return L10n.t("Running", "运行中")
+        case "Edit", "MultiEdit", "NotebookEdit", "apply_patch": return L10n.t("Editing", "编辑中")
+        case "Write": return L10n.t("Writing", "写入中")
+        case "Read": return L10n.t("Reading", "读取中")
+        case "Grep", "Glob": return L10n.t("Searching", "搜索中")
+        case "WebFetch": return L10n.t("Fetching", "抓取中")
+        case "WebSearch": return L10n.t("Searching web", "联网搜索中")
+        case "Task", "Agent": return L10n.t("Running agent", "运行 Agent")
+        case "TodoWrite": return L10n.t("Planning", "规划中")
+        default: return L10n.t("Using \(displayName(tool))", "使用 \(displayName(tool))")
         }
     }
 
@@ -319,7 +319,7 @@ enum ToolInfo {
         case "WebFetch":
             return .text(title: input["url"] as? String, body: input["prompt"] as? String ?? "")
         case "WebSearch":
-            return .text(title: "Search", body: input["query"] as? String ?? "")
+            return .text(title: L10n.t("Search", "搜索"), body: input["query"] as? String ?? "")
         default:
             let data = (try? JSONSerialization.data(
                 withJSONObject: input, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])) ?? Data()

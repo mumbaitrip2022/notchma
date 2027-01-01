@@ -62,5 +62,5 @@ Place `antigravity.json` in the quotas directory. Both structured and flat `quot
 
 - Every window is normalized to **used %** (`0...100`), matching NotchBar's color scale (white by default, amber at `>= 85%`, red at `>= 95%`).
 - Provide any one of `used_percent`, `remaining_percent`, or `remaining_fraction` (`0.0...1.0`).
-- Optional reset fields: `reset_epoch` (Unix seconds or ms), `reset_at` / `reset_time` (ISO-8601), `reset_in_seconds`, or plain `reset_text`.
+- Optional reset fields: `reset_epoch` (Unix seconds or ms), `reset_at` / `reset_time` (ISO-8601), `reset_time` (Unix seconds or ms), `reset_in_seconds` (relative to `updated`, Unix seconds), or plain `reset_text`.
 - 5-hour windows render as a live countdown; weekly windows render as a local reset timestamp.

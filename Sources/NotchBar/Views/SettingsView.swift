@@ -10,6 +10,7 @@ struct SettingsView: View {
     @ObservedObject var updater: Updater
     @ObservedObject var keepAwake: KeepAwake
     @ObservedObject var lid: LidGuard
+    let localQuota: LocalQuotaMonitor
     var setLid: (Bool) -> Void
     var openUpdate: () -> Void = {}
     var openTour: () -> Void = {}
@@ -64,6 +65,7 @@ struct SettingsView: View {
                     Button(L10n.Common.openFolder) {
                         let dir = LocalQuotaMonitor.defaultDirectoryURL()
                         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+                        localQuota.reload()
                         NSWorkspace.shared.open(dir)
                     }
                 }
@@ -221,12 +223,12 @@ struct SettingsView: View {
                 }
                 Toggle(L10n.Settings.autoPaste, isOn: $prefs.autoPaste)
                 HStack {
-                    Text(L10n.t("Accessibility", "辅助功能"))
+                    Text(L10n.Settings.accessibility)
                     Spacer()
                     if axTrusted {
-                        Label(L10n.t("Granted", "已授权"), systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                        Label(L10n.Settings.granted, systemImage: "checkmark.circle.fill").foregroundStyle(.green)
                     } else {
-                        Button(L10n.t("Grant…", "前往授权…")) {
+                        Button(L10n.Settings.grant) {
                             Paster.requestPermission()
                             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { axTrusted = Paster.canPaste }
                         }
@@ -235,10 +237,7 @@ struct SettingsView: View {
             } header: {
                 Text(L10n.Settings.terminal)
             } footer: {
-                Text(L10n.t(
-                    "Accessibility lets NotchBar paste drafts (it never presses Return) and raise the right Warp/Ghostty window. Without it, drafts are copied and you paste.",
-                    "辅助功能允许 NotchBar 将草稿自动粘贴到终端（绝不自动按回车）并唤起对应窗口；未开启时仅复制，由你手动粘贴。"
-                ))
+                Text(L10n.Settings.terminalFooter)
             }
         }
         .formStyle(.grouped)
@@ -272,7 +271,7 @@ final class SettingsWindowController {
         if window == nil {
             let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 560, height: 680),
                              styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
-            w.title = "NotchBar Settings"
+            w.title = L10n.t("NotchBar Settings", "NotchBar 设置")
             w.isReleasedWhenClosed = false
             w.contentView = NSHostingView(rootView: makeView())
             w.center()
@@ -299,9 +298,9 @@ struct GitHubConnectRow: View {
             case .checking:
                 ProgressView().controlSize(.small)
             case .connected:
-                Button("Refresh") { auth.refresh() }
+                Button(L10n.Settings.githubRefresh) { auth.refresh() }
             case .signedOut, .noCLI:
-                Button("Connect GitHub") { auth.connect() }
+                Button(L10n.Settings.githubConnect) { auth.connect() }
                     .buttonStyle(.borderedProminent)
             }
         }
@@ -310,19 +309,19 @@ struct GitHubConnectRow: View {
 
     private var title: String {
         switch auth.status {
-        case .checking: return "Checking your GitHub login"
-        case let .connected(user): return "Connected as @\(user)"
-        case .signedOut: return "Not connected"
-        case .noCLI: return "Not connected"
+        case .checking: return L10n.Settings.githubChecking
+        case let .connected(user): return L10n.Settings.githubConnected(user)
+        case .signedOut: return L10n.Settings.githubNotConnected
+        case .noCLI: return L10n.Settings.githubNotConnected
         }
     }
 
     private var detail: String {
         switch auth.status {
         case .checking: return " "
-        case .connected: return "Private repos work too"
-        case .signedOut: return "Public repos work. Connect for private ones"
-        case .noCLI: return "Public repos work. Connect installs the GitHub CLI and signs you in"
+        case .connected: return L10n.Settings.githubDetailConnected
+        case .signedOut: return L10n.Settings.githubDetailSignedOut
+        case .noCLI: return L10n.Settings.githubDetailNoCLI
         }
     }
 }

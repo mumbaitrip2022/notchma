@@ -20,12 +20,12 @@ struct TourView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             BandRow(gap: ui.cameraGap) {
-                Text(step == 0 ? "Welcome to NotchBar" : "Quick tour · \(step + 1) of \(steps)")
+                Text(step == 0 ? L10n.Tour.welcome : L10n.Tour.progress(step + 1, steps))
                     .font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
                     .contentTransition(.numericText())
             } trailing: {
                 if step < steps - 1 {
-                    Button("Skip") { finish() }
+                    Button(L10n.Tour.skip) { finish() }
                         .buttonStyle(NBButtonStyle(kind: .plain, compact: true))
                 }
             }
@@ -76,7 +76,7 @@ struct TourView: View {
                 .font(.system(size: 12, weight: .bold, design: .rounded))
                 .foregroundStyle(Palette.text2)
         }
-        .help("Click to pet \(ledger.petName)")
+        .help(L10n.Tour.petHelp(ledger.petName))
     }
 
     // MARK: pages
@@ -84,43 +84,43 @@ struct TourView: View {
     @ViewBuilder private var page: some View {
         switch step {
         case 0:
-            title("hi, I'm \(ledger.petName) 👋")
-            para("I live in your notch and keep an eye on Claude Code, Codex and Cursor, so you can stop babysitting terminals.")
-            note(ledger.level == 0 ? "I'm still an egg. finish one task and I hatch 🐣" : "level \(ledger.level) and counting ✨")
+            title(L10n.Tour.hi(ledger.petName))
+            para(L10n.Tour.intro)
+            note(ledger.level == 0 ? L10n.Tour.stillEgg : L10n.Tour.levelCounting(ledger.level))
         case 1:
-            title("plug in your agents")
+            title(L10n.Tour.plugAgents)
             VStack(spacing: 6) { ForEach(Agent.allCases) { agentRow($0) } }
             if Agent.allCases.contains(where: { NotchController.agentDetected($0) && !prefs.installed.contains($0) }) {
-                Button { connectAll() } label: { Label("Connect all", systemImage: "bolt.fill") }
+                Button { connectAll() } label: { Label(L10n.Tour.connectAll, systemImage: "bolt.fill") }
                     .buttonStyle(NBButtonStyle(kind: .primary, compact: true))
             }
-            note("your other settings stay untouched, and a backup is kept next to each file")
+            note(L10n.Tour.settingsUntouched)
         case 2:
-            title("approve from anywhere")
-            para("when an agent wants to run something, I pop open with the exact command. give this one a try:")
+            title(L10n.Tour.approveAnywhere)
+            para(L10n.Tour.approvePara)
             sampleApproval
         case 3:
-            title("glance, don't switch")
+            title(L10n.Tour.glance)
             VStack(alignment: .leading, spacing: 7) {
                 MiniPill(kind: .working)
                 MiniPill(kind: .asking)
                 MiniPill(kind: .done)
             }
-            note("hover to see every session · click to pin · click a session to jump to its terminal")
+            note(L10n.Tour.glanceNote)
         case 4:
-            title("your day, printed 🧾")
-            para("click me in the header any time and I print today's receipt: tasks, tests, lines, tokens. post it, flex a little.")
+            title(L10n.Tour.dayPrinted)
+            para(L10n.Tour.dayPrintedPara)
             HStack(spacing: 8) {
                 Image(systemName: "hand.point.up.left.fill").foregroundStyle(Palette.text3)
-                Text("⌃⌥J jumps to whatever is waiting on you")
+                Text(L10n.Tour.shortcutJump)
                     .font(.system(size: 12, weight: .medium)).foregroundStyle(Palette.text2)
             }
         default:
-            title("you're all set ✨")
-            PillToggle(label: "Open NotchBar at login",
+            title(L10n.Tour.allSet)
+            PillToggle(label: L10n.Tour.openAtLogin,
                        isOn: Binding(get: { prefs.launchAtLogin }, set: { prefs.launchAtLogin = $0 }))
-            PillToggle(label: "Soft sounds for approvals and done", isOn: $prefs.sounds)
-            note("the tour and Report a Problem live in the gear menu")
+            PillToggle(label: L10n.Tour.softSounds, isOn: $prefs.sounds)
+            note(L10n.Tour.gearMenuNote)
         }
     }
 
@@ -144,15 +144,15 @@ struct TourView: View {
             Text(a.name).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(detected ? .white : Palette.text3)
             Spacer(minLength: 6)
             if on {
-                Label("connected", systemImage: "checkmark.circle.fill")
+                Label(L10n.Tour.connected, systemImage: "checkmark.circle.fill")
                     .font(.system(size: 11.5, weight: .semibold))
                     .foregroundStyle(Color.success)
                     .transition(.scale.combined(with: .opacity))
             } else if detected {
-                Button("Connect") { setAgent(a, true) }
+                Button(L10n.Home.connect) { setAgent(a, true) }
                     .buttonStyle(NBButtonStyle(kind: .secondary, compact: true))
             } else {
-                Text("not installed").font(.system(size: 11.5)).foregroundStyle(Palette.text3)
+                Text(L10n.Tour.notInstalled).font(.system(size: 11.5)).foregroundStyle(Palette.text3)
             }
         }
         .animation(NotchUI.motion, value: on)
@@ -164,7 +164,7 @@ struct TourView: View {
                 Text("$").foregroundStyle(Palette.text3)
                 Text("npm test").foregroundStyle(.white)
                 Spacer()
-                Text("sample").font(.system(size: 10, weight: .bold)).foregroundStyle(Palette.text3)
+                Text(L10n.Tour.sample).font(.system(size: 10, weight: .bold)).foregroundStyle(Palette.text3)
                     .padding(.horizontal, 6).padding(.vertical, 2)
                     .background(Capsule().stroke(Palette.hairline))
             }
@@ -172,16 +172,16 @@ struct TourView: View {
             .padding(.horizontal, 10).padding(.vertical, 8)
             .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Palette.code))
             if let tried {
-                Label(tried ? "allowed. that's literally it" : "denied. the agent gets told no and moves on",
+                Label(tried ? L10n.Tour.allowedSample : L10n.Tour.deniedSample,
                       systemImage: tried ? "checkmark.circle.fill" : "xmark.circle.fill")
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(tried ? Color.success : Palette.text2)
                     .transition(.scale(scale: 0.8).combined(with: .opacity))
             } else {
                 HStack(spacing: 8) {
-                    Button { answer(false) } label: { HStack(spacing: 5) { Text("Deny"); Text("⌃⌥N").opacity(0.5) } }
+                    Button { answer(false) } label: { HStack(spacing: 5) { Text(L10n.Approval.deny); Text("⌃⌥N").opacity(0.5) } }
                         .buttonStyle(NBButtonStyle(kind: .secondary, compact: true))
-                    Button { answer(true) } label: { HStack(spacing: 5) { Text("Allow"); Text("⌃⌥Y").opacity(0.5) } }
+                    Button { answer(true) } label: { HStack(spacing: 5) { Text(L10n.Approval.allow); Text("⌃⌥Y").opacity(0.5) } }
                         .buttonStyle(NBButtonStyle(kind: .primary, compact: true))
                 }
             }
@@ -208,13 +208,13 @@ struct TourView: View {
             .animation(.spring(response: 0.35, dampingFraction: 0.75), value: step)
             Spacer()
             if step > 0 {
-                Button("Back") { go(-1) }
+                Button(L10n.Common.back) { go(-1) }
                     .buttonStyle(NBButtonStyle(kind: .secondary, compact: true))
             }
             Button {
                 if step == steps - 1 { finish() } else { go(1) }
             } label: {
-                Text(step == 0 ? "Let's go" : step == steps - 1 ? "Start coding" : "Next")
+                Text(step == 0 ? L10n.Tour.letsGo : step == steps - 1 ? L10n.Tour.startCoding : L10n.Tour.next)
             }
             .buttonStyle(NBButtonStyle(kind: .primary, compact: true))
         }
@@ -263,18 +263,18 @@ struct MiniPill: View {
             case .working:
                 Image(systemName: "asterisk").font(.system(size: 11, weight: .heavy)).foregroundStyle(Color.claude)
                 Text("checkout").fontWeight(.semibold).foregroundStyle(.white)
-                Text("running the tests").foregroundStyle(Palette.text2)
+                Text(L10n.Tour.runningTests).foregroundStyle(Palette.text2)
                 Spacer(minLength: 4)
                 Text("3/5").monospacedDigit().foregroundStyle(Palette.text2)
             case .asking:
                 Circle().fill(Color.approval).frame(width: 7, height: 7)
                 Text("api").fontWeight(.semibold).foregroundStyle(.white)
-                Text("wants to run a command").foregroundStyle(Color.approval)
+                Text(L10n.Status.wantsTo(L10n.t("run a command", "运行命令"))).foregroundStyle(Color.approval)
                 Spacer(minLength: 4)
             case .done:
                 Image(systemName: "checkmark.circle.fill").foregroundStyle(.black, Color.success)
                 Text("landing").fontWeight(.semibold).foregroundStyle(.white)
-                Text("done").foregroundStyle(Color.success)
+                Text(L10n.Status.done).foregroundStyle(Color.success)
                 Spacer(minLength: 4)
             }
         }

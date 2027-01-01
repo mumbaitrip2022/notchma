@@ -45,7 +45,7 @@ final class NotchController: NSObject {
     private var bag = Set<AnyCancellable>()
     private lazy var settingsWindow = SettingsWindowController { [unowned self] in
         AnyView(SettingsView(prefs: self.prefs, rules: self.store.rules, calendar: self.calendar, ledger: self.store.ledger,
-                             updater: self.updater, keepAwake: self.keepAwake, lid: self.lidGuard,
+                             updater: self.updater, keepAwake: self.keepAwake, lid: self.lidGuard, localQuota: self.localQuota,
                              setLid: { [weak self] on in self?.setLidMode(on) }, openUpdate: { [weak self] in self?.openUpdate() },
                              openTour: { [weak self] in self?.openTour() },
                              openReport: { [weak self] in self?.openReport() },
@@ -98,19 +98,19 @@ final class NotchController: NSObject {
         updater.enabled = { [weak self] in self?.prefs.autoUpdate ?? false }
         updater.onFound = { [weak self] r in
             self?.store.showBanner(Banner(kind: .update, sessionID: "", agent: .claude,
-                                          title: "NotchBar \(r.version) is here ✨",
-                                          subtitle: r.headline + ". tap to see what's new", action: .update))
+                                          title: L10n.Banner.newVersionTitle(r.version),
+                                          subtitle: L10n.Banner.newVersionSub(r.headline), action: .update))
         }
         updater.onUpToDate = { [weak self] in
             guard let self else { return }
             self.store.showBanner(Banner(kind: .update, sessionID: "", agent: .claude,
-                                         title: "You're on the latest NotchBar ✨",
-                                         subtitle: "version \(self.updater.current). nothing new yet", action: .update))
+                                         title: L10n.Banner.upToDateTitle,
+                                         subtitle: L10n.Banner.upToDateSub(self.updater.current), action: .update))
         }
         updater.onFailed = { [weak self] message in
             guard let self, self.ui.page != .update else { return } // the update page shows it already
             self.store.showBanner(Banner(kind: .attention, sessionID: "", agent: .claude,
-                                         title: "Update didn't work", subtitle: message, action: .update))
+                                         title: L10n.Banner.updateFailedTitle, subtitle: message, action: .update))
         }
         // The pet carries a little present while a new version waits.
         updater.$release.map { $0 != nil }.removeDuplicates()
@@ -125,8 +125,8 @@ final class NotchController: NSObject {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
                 guard let self else { return }
                 self.store.showBanner(Banner(kind: .update, sessionID: "", agent: .claude,
-                                             title: "Updated to NotchBar \(done.version) 🎉",
-                                             subtitle: "\(self.store.ledger.petName) unwrapped it. tap to see what's new",
+                                             title: L10n.Banner.updatedTitle(done.version),
+                                             subtitle: L10n.Banner.updatedSub(self.store.ledger.petName),
                                              action: .update, important: true))
                 self.pet.party()
             }
@@ -179,8 +179,8 @@ final class NotchController: NSObject {
                 DiagLog.log("found a crash report from the last run")
                 DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
                     self.store.showBanner(Banner(kind: .attention, sessionID: "", agent: .claude,
-                                                 title: "NotchBar crashed last time 😵",
-                                                 subtitle: "sorry about that. tap to send a report, it takes 10 seconds",
+                                                 title: L10n.Banner.crashedTitle,
+                                                 subtitle: L10n.Banner.crashedSub,
                                                  action: .report, important: true))
                 }
             }
@@ -201,10 +201,10 @@ final class NotchController: NSObject {
     func uninstall() {
         NSApp.activate(ignoringOtherApps: true)
         let alert = NSAlert()
-        alert.messageText = "Uninstall NotchBar?"
-        alert.informativeText = "This disconnects Claude Code, Codex and Cursor (only NotchBar's entries are removed from their settings), then moves NotchBar to the Trash. If you set up the closed-lid helper, macOS asks for your password to remove it."
-        alert.addButton(withTitle: "Uninstall")
-        alert.addButton(withTitle: "Cancel")
+        alert.messageText = L10n.Menu.uninstallTitle
+        alert.informativeText = L10n.Menu.uninstallBody
+        alert.addButton(withTitle: L10n.Menu.uninstallConfirm)
+        alert.addButton(withTitle: L10n.Common.cancel)
         alert.buttons.first?.hasDestructiveAction = true
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         if lidGuard.installed { lidGuard.uninstall() }
@@ -415,8 +415,8 @@ final class NotchController: NSObject {
             guard let self, let s = self.store.session(sid) else { return }
             let jobs = st.stages.reduce(0) { $0 + $1.jobs }
             self.store.showBanner(Banner(kind: .ci, sessionID: sid, agent: s.agent,
-                                         title: "\(s.projectName) pushed to \(st.branch ?? "GitHub")",
-                                         subtitle: jobs > 1 ? "CI is on it. \(jobs) jobs lined up" : "CI is on it",
+                                         title: L10n.Banner.ciPushed(s.projectName, st.branch ?? "GitHub"),
+                                         subtitle: jobs > 1 ? L10n.Banner.ciOnItJobs(jobs) : L10n.Banner.ciOnIt,
                                          action: st.url.map { .open($0) } ?? .jump, ci: st))
         }
         ci.onFinish = { [weak self] sid, st in
@@ -424,24 +424,24 @@ final class NotchController: NSObject {
             let took = CIElapsed.format(st.elapsed)
             switch st.state {
             case .failed(let job):
-                let what = job ?? "a check"
-                let subtitle = st.failedStep.map { "\(what) broke at \"\($0)\"" } ?? "\(what) broke. tap to see why"
+                let what = job ?? L10n.t("a check", "一项检查")
+                let subtitle = st.failedStep.map { L10n.Banner.ciBrokeStep(what, $0) } ?? L10n.Banner.ciBroke(what)
                 self.store.showBanner(Banner(kind: .ci, sessionID: sid, agent: s.agent,
-                                             title: "\(s.projectName) CI failed",
+                                             title: L10n.Banner.ciFailedTitle(s.projectName),
                                              subtitle: subtitle,
                                              action: st.url.map { .open($0) } ?? .jump, important: true, ci: st))
                 if self.prefs.sounds { Sounds.approval() }
             default:
                 self.store.showBanner(Banner(kind: .ci, sessionID: sid, agent: s.agent,
-                                             title: "\(s.projectName) CI passed",
-                                             subtitle: "all green in \(took). ship it",
+                                             title: L10n.Banner.ciPassedTitle(s.projectName),
+                                             subtitle: L10n.Banner.ciPassedSub(took),
                                              action: st.url.map { .open($0) } ?? .jump, ci: st))
             }
         }
         ci.onNeedsLogin = { [weak self] in
             self?.store.showBanner(Banner(kind: .info, sessionID: "", agent: .claude,
-                                          title: "Connect GitHub to see this repo's CI",
-                                          subtitle: "it's private. tap to sign in with the GitHub CLI",
+                                          title: L10n.Banner.connectGitHubTitle,
+                                          subtitle: L10n.Banner.connectGitHubSub,
                                           action: .connectGitHub))
         }
         GitHubAuth.shared.refresh()
@@ -532,8 +532,8 @@ final class NotchController: NSObject {
                   !self.store.isAnyWorking, self.store.approvals.isEmpty, !self.ui.expanded else { return }
             UserDefaults.standard.set(day.key, forKey: key)
             self.store.showBanner(Banner(kind: .pet, sessionID: "", agent: .claude,
-                                         title: "\(ledger.petName) printed your receipt 🧾",
-                                         subtitle: "\(day.tasks) tasks shipped today. tap to see the damage",
+                                         title: L10n.Banner.receiptTitle(ledger.petName),
+                                         subtitle: L10n.Banner.receiptSub(day.tasks),
                                          action: .receipt))
             self.pet.party()
         }
@@ -553,10 +553,10 @@ final class NotchController: NSObject {
             let name = ledger.petName
             let title: String, sub: String
             if old == 0 {
-                title = "\(name) just hatched 🐣"
-                sub = "your first task fed it. it lives in your notch now"
+                title = L10n.Banner.hatchedTitle(name)
+                sub = L10n.Banner.hatchedSub
             } else {
-                title = new == PetLook.maxLevel ? "\(name) hit level 50 🌟" : "\(name) hit level \(new) ✨"
+                title = new == PetLook.maxLevel ? L10n.Banner.level50Title(name) : L10n.Banner.levelTitle(name, new)
                 sub = PetLook.levelUpLine(new)
             }
             // Let the "done" banner show first.
@@ -592,11 +592,11 @@ final class NotchController: NSObject {
             let working = self.store.activeCount
             guard waiting + working > 0 else { return }
             var parts: [String] = []
-            if waiting > 0 { parts.append("\(waiting) waiting on you") }
-            if working > 0 { parts.append("\(working) still working") }
+            if waiting > 0 { parts.append(L10n.Home.waitingOnYouLong(waiting)) }
+            if working > 0 { parts.append(L10n.t("\(working) still working", "\(working) 个仍在运行")) }
             self.store.showBanner(Banner(kind: .info, sessionID: "", agent: .claude,
-                                         title: "\(title) in \(minutes) min",
-                                         subtitle: parts.joined(separator: " · ") + ". Clear approvals before you go",
+                                         title: L10n.t("\(title) in \(minutes) min", "\(minutes) 分钟后：\(title)"),
+                                         subtitle: parts.joined(separator: " · ") + L10n.t(". Clear approvals before you go", "。出发前记得处理待审批"),
                                          action: .expand, important: true))
         }
         calendar.onMeetingEnded = { [weak self] title in self?.store.flushDigest(context: title) }
@@ -630,8 +630,8 @@ final class NotchController: NSObject {
         keepAwake.onBatteryStop = { [weak self] in
             guard let self else { return }
             self.store.showBanner(Banner(kind: .info, sessionID: "", agent: .claude,
-                                         title: "Letting your Mac sleep again",
-                                         subtitle: "battery got low, so keep awake turned itself off", action: .expand))
+                                         title: L10n.Banner.sleepTitle,
+                                         subtitle: L10n.Banner.sleepSub, action: .expand))
         }
         store.$sessions.map { $0.values.map(\.status.isWorking) }.removeDuplicates()
             .sink { [weak self] _ in DispatchQueue.main.async { self?.keepAwake.refresh() } }
@@ -679,21 +679,21 @@ final class NotchController: NSObject {
             .store(in: &bag)
         system.onDiskLow = { [weak self] free, critical in
             self?.store.showBanner(Banner(kind: .attention, sessionID: "", agent: .claude,
-                                          title: "SSD almost full, only \(SystemMonitor.diskString(free)) left",
-                                          subtitle: critical ? "Builds and agents will start failing soon" : "Agents' builds and caches can fill it quickly",
+                                          title: L10n.Banner.diskTitle(SystemMonitor.diskString(free)),
+                                          subtitle: critical ? L10n.Banner.diskSubCritical : L10n.Banner.diskSubWarn,
                                           action: .expand, important: critical))
         }
         system.onMemoryCritical = { [weak self] in
             self?.store.showBanner(Banner(kind: .attention, sessionID: "", agent: .claude,
-                                          title: "Your Mac is short of memory",
-                                          subtitle: "Memory pressure is critical. Pause an agent or close a few apps",
+                                          title: L10n.Banner.memoryTitle,
+                                          subtitle: L10n.Banner.memorySub,
                                           action: .expand, important: true))
         }
 
         dictation.onFinal = { [weak self] text in self?.routeDictation(text) }
         dictation.onError = { [weak self] msg in
             self?.store.showBanner(Banner(kind: .attention, sessionID: "", agent: .claude,
-                                          title: "Dictation unavailable", subtitle: msg, action: .expand, important: true))
+                                          title: L10n.Banner.dictationTitle, subtitle: msg, action: .expand, important: true))
         }
     }
 
@@ -742,7 +742,7 @@ final class NotchController: NSObject {
         guard let s = target else {
             let pb = NSPasteboard.general
             pb.clearContents(); pb.setString(text, forType: .string)
-            store.showBanner(Banner(kind: .info, sessionID: "", agent: .claude, title: "Copied your dictation",
+            store.showBanner(Banner(kind: .info, sessionID: "", agent: .claude, title: L10n.Banner.copiedDictation,
                                     subtitle: ToolInfo.clip(text, 70), action: .expand))
             return
         }
@@ -751,7 +751,7 @@ final class NotchController: NSObject {
         store.sendDraft(s.id) // queues if busy, otherwise delivers now
         if busy {
             store.showBanner(Banner(kind: .draft, sessionID: s.id, agent: s.agent,
-                                    title: "Queued for \(s.projectName). Sends when it finishes",
+                                    title: L10n.Banner.queuedFor(s.projectName),
                                     subtitle: ToolInfo.clip(text, 60), action: .expand))
         }
     }
@@ -762,8 +762,8 @@ final class NotchController: NSObject {
             let message: String?
             switch outcome {
             case .opened: message = nil
-            case .noChanges: message = "No uncommitted changes in \(s.projectName)"
-            case .notGit: message = "\(s.projectName) isn't a git repository"
+            case .noChanges: message = L10n.Banner.noChanges(s.projectName)
+            case .notGit: message = L10n.Banner.notGit(s.projectName)
             case let .failed(why): message = why
             }
             if let message {
@@ -880,9 +880,9 @@ final class NotchController: NSObject {
         let menu = NSMenu()
         menu.autoenablesItems = false
 
-        menu.addItem(MenuItem("New Task…") { [weak self] in self?.ui.page = .launcher })
+        menu.addItem(MenuItem(L10n.Menu.newTask) { [weak self] in self?.ui.page = .launcher })
         if prefs.showPet {
-            menu.addItem(MenuItem("Today's Receipt") { [weak self] in self?.openReceipt() })
+            menu.addItem(MenuItem(L10n.Menu.todayReceipt) { [weak self] in self?.openReceipt() })
         }
         if let r = updater.release {
             menu.addItem(MenuItem(L10n.Menu.updateTo(r.version)) { [weak self] in self?.openUpdate() })
@@ -953,9 +953,8 @@ final class NotchController: NSObject {
             self.keepAwake.refresh()
             guard ok else { return }
             self.store.showBanner(Banner(kind: .info, sessionID: "", agent: .claude,
-                                         title: "Closed lid is a go",
-                                         subtitle: self.keepAwake.lidHeld ? "close it whenever, your agents keep going"
-                                             : "whenever your Mac is kept awake, the lid can close too",
+                                         title: L10n.Banner.closedLidTitle,
+                                         subtitle: self.keepAwake.lidHeld ? L10n.Banner.closedLidSubHeld : L10n.Banner.closedLidSubWake,
                                          action: .expand))
         }
     }
@@ -977,8 +976,8 @@ final class NotchController: NSObject {
                   !UserDefaults.standard.bool(forKey: key) else { return }
             UserDefaults.standard.set(true, forKey: key)
             self.store.showBanner(Banner(kind: .info, sessionID: "", agent: .claude,
-                                         title: "Close the lid, they keep going 🌙",
-                                         subtitle: "your agents can work with the lid shut. tap to set it up",
+                                         title: L10n.Banner.lidTipTitle,
+                                         subtitle: L10n.Banner.lidTipSub,
                                          action: .keepAwake))
         }
         lidTipWork = w
@@ -991,27 +990,27 @@ final class NotchController: NSObject {
         let sub = NSMenu()
         sub.autoenablesItems = false
         if let until = keepAwake.until {
-            let status = NSMenuItem(title: "On, " + KeepAwake.remaining(until: until), action: nil, keyEquivalent: "")
+            let status = NSMenuItem(title: L10n.Menu.onRemaining(KeepAwake.remaining(until: until)), action: nil, keyEquivalent: "")
             status.isEnabled = false
             sub.addItem(status)
             if !keepAwake.isUnlimited {
-                sub.addItem(MenuItem("Add 15 Minutes") { [weak self] in self?.keepAwake.extend(minutes: 15) })
+                sub.addItem(MenuItem(L10n.Menu.add15) { [weak self] in self?.keepAwake.extend(minutes: 15) })
             }
-            sub.addItem(MenuItem("Stop Keeping Awake") { [weak self] in self?.keepAwake.stop() })
+            sub.addItem(MenuItem(L10n.Menu.stopKeeping) { [weak self] in self?.keepAwake.stop() })
             sub.addItem(.separator())
             item.state = .on
         }
         for m in KeepAwake.presets {
-            sub.addItem(MenuItem("For " + KeepAwake.presetTitle(m)) { [weak self] in self?.keepAwake.start(minutes: m) })
+            sub.addItem(MenuItem(L10n.Menu.forPreset(KeepAwake.presetTitle(m))) { [weak self] in self?.keepAwake.start(minutes: m) })
         }
-        sub.addItem(MenuItem("Until I Stop It") { [weak self] in self?.keepAwake.start(minutes: nil) })
+        sub.addItem(MenuItem(L10n.KeepAwake.untilIStop) { [weak self] in self?.keepAwake.start(minutes: nil) })
         sub.addItem(.separator())
-        let auto = MenuItem("While Agents Work") { [weak self] in self?.prefs.keepAwake.toggle() }
+        let auto = MenuItem(L10n.Menu.whileAgents) { [weak self] in self?.prefs.keepAwake.toggle() }
         auto.state = prefs.keepAwake ? .on : .off
         sub.addItem(auto)
         if lidGuard.isLaptop {
             let on = prefs.lidClosedAwake && lidGuard.installed
-            let lidItem = MenuItem(on ? "With the Lid Closed" : "With the Lid Closed…") { [weak self] in
+            let lidItem = MenuItem(on ? L10n.Menu.withLidClosed : L10n.Menu.withLidClosedEllipsis) { [weak self] in
                 self?.openKeepAwake()
                 self?.setLidMode(!on)
             }
@@ -1019,7 +1018,7 @@ final class NotchController: NSObject {
             sub.addItem(lidItem)
         }
         sub.addItem(.separator())
-        sub.addItem(MenuItem("Open Keep Awake") { [weak self] in self?.openKeepAwake() })
+        sub.addItem(MenuItem(L10n.Menu.openKeepAwake) { [weak self] in self?.openKeepAwake() })
         item.submenu = sub
         return item
     }

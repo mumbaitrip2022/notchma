@@ -39,7 +39,7 @@ struct IdleHero: View {
                     .frame(width: 84, height: 48)
                     .contentShape(Rectangle())
                     .onTapGesture { brain.pet() }
-                    .help("Pet \(ledger.petName)")
+                    .help(L10n.Pet.petHelp(ledger.petName))
                 let c = content
                 ReceiptPrinter(content: c, pose: portrait, animate: c.signature != brain.lastPrinted,
                                sound: sounds) { printing in
@@ -225,14 +225,14 @@ struct IdleHero: View {
                 guard let n = PetLook.next(after: level) else { return }
                 brain.preview = on ? (n.level, n.outfit ?? PetLook.outfit(level: n.level, wear: ledger.wearing)) : nil
             }
-            .help("Hover to preview it")
+            .help(L10n.Pet.hoverPreviewHelp)
             if let u = PetReveal.latest(level: level) {
                 Button(action: reveal) {
-                    Label(making ? "making it…" : "Show off the \(u.emoji) reveal", systemImage: "film")
+                    Label(making ? L10n.Pet.makingGif : L10n.Pet.showReveal(u.emoji), systemImage: "film")
                 }
                 .buttonStyle(NBButtonStyle(kind: .secondary, compact: true))
                 .disabled(making)
-                .help("Makes a GIF of \(ledger.petName) twirling into \(u.name). Saved to your Desktop and copied, ready to post")
+                .help(L10n.Pet.revealHelp(ledger.petName, u.name))
             }
         }
     }
@@ -244,31 +244,33 @@ struct IdleHero: View {
     }
 
     private func copy() {
-        guard let img = render(), ReceiptExport.copy(img) else { return say("couldn't make the image") }
-        say("copied. paste it anywhere ✨")
+        guard let img = render(), ReceiptExport.copy(img) else { return say(L10n.Pet.copyImgFailed) }
+        say(L10n.Pet.copyImgDone)
     }
 
     private func save() {
         guard let img = render(), let url = ReceiptExport.save(img, day: ledger.today.key) else {
-            return say("couldn't save it")
+            return say(L10n.Pet.saveImgFailed)
         }
         NSWorkspace.shared.activateFileViewerSelecting([url])
-        say("saved to your Desktop")
+        say(L10n.Pet.savedDesktop)
     }
 
     private func post() {
-        guard let img = render(), ReceiptExport.copy(img) else { return say("couldn't make the image") }
+        guard let img = render(), ReceiptExport.copy(img) else { return say(L10n.Pet.postImgFailed) }
         let d = ledger.today
         var bits: [String] = []
-        if d.tasks > 0 { bits.append("\(d.tasks) task\(d.tasks == 1 ? "" : "s")") }
-        if d.files.count > 0 { bits.append("\(d.files.count) files") }
-        if d.testsPassed > 0 { bits.append("\(d.testsPassed) tests passed") }
-        let stats = bits.isEmpty ? "" : " " + bits.joined(separator: ", ") + "."
-        let text = "my AI agents' receipt for today 🧾\(stats) printed by \(ledger.petName), the pet that lives in my notch 🐾\n\nmumbaitrip2022.github.io/notchma"
+        if d.tasks > 0 { bits.append(L10n.t("\(d.tasks) task\(d.tasks == 1 ? "" : "s")", "\(d.tasks) 个任务")) }
+        if d.files.count > 0 { bits.append(L10n.t("\(d.files.count) files", "\(d.files.count) 个文件")) }
+        if d.testsPassed > 0 { bits.append(L10n.t("\(d.testsPassed) tests passed", "\(d.testsPassed) 项测试通过")) }
+        let stats = bits.isEmpty ? "" : " " + bits.joined(separator: L10n.t(", ", "、")) + L10n.t(".", "。")
+        let lead = L10n.Pet.postShareReceipt
+        let tail = L10n.t(" printed by \(ledger.petName), the pet that lives in my notch 🐾", "，由住在刘海里的 \(ledger.petName) 打印 🐾")
+        let text = lead + stats + tail + "\n\nmumbaitrip2022.github.io/notchma"
         var c = URLComponents(string: "https://x.com/intent/post")!
         c.queryItems = [URLQueryItem(name: "text", value: text)]
         if let url = c.url { NSWorkspace.shared.open(url) }
-        say("image copied. press ⌘V in the post 📸")
+        say(L10n.Pet.postImgDone)
     }
 
     /// The outfit reveal GIF for the newest unlock.
@@ -280,10 +282,10 @@ struct IdleHero: View {
             let data = PetReveal.gif(PetReveal.shot(u, name: ledger.petName, wear: ledger.wearing))
             making = false
             guard let data, let url = PetReveal.share(data, name: ledger.petName, unlock: u) else {
-                return say("couldn't make the gif")
+                return say(L10n.Pet.gifFailed)
             }
             NSWorkspace.shared.activateFileViewerSelecting([url])
-            say("saved to Desktop and copied ✨")
+            say(L10n.Pet.gifDone)
         }
     }
 
@@ -336,7 +338,7 @@ struct PetButton: View {
         }
         .buttonStyle(.plain)
         .onHover { hover = $0; if $0 { brain.poke() } }
-        .help(fresh ? "\(ledger.petName) has a fresh receipt for you" : "Today's receipt from \(ledger.petName)")
+        .help(fresh ? L10n.Pet.freshReceiptHelp(ledger.petName) : L10n.Pet.receiptHelp(ledger.petName))
     }
 }
 

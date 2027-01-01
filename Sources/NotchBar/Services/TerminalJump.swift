@@ -42,10 +42,10 @@ enum TerminalJump {
         let alive = s.pid > 1 && kill(s.pid, 0) == 0
         if alive && (ref.tmuxPane != nil || ref.terminalBundle == "com.googlecode.iterm2"
                      || (ref.terminalBundle == "com.apple.Terminal" && ref.tty != nil)) {
-            return "Sends straight to its terminal"
+            return L10n.t("Sends straight to its terminal", "直接发送到对应终端")
         }
         let name = terminalName(ref.terminalBundle) ?? s.agent.shortName
-        return pasteAllowed && Paster.canPaste ? "Pastes into \(name), then you press Return" : "Copies it, then jumps to \(name) to paste"
+        return pasteAllowed && Paster.canPaste ? L10n.t("Pastes into \(name), then you press Return", "粘贴到 \(name)，再按回车发送") : L10n.t("Copies it, then jumps to \(name) to paste", "复制后跳转到 \(name) 粘贴")
     }
 
     static func terminalName(_ bundle: String?) -> String? {
