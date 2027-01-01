@@ -59,7 +59,7 @@ final class Launcher: ObservableObject {
             scheduled.append(r)
             scheduled.sort { ($0.startAt ?? .distantPast) < ($1.startAt ?? .distantPast) }
             persist()
-            onMessage?("Scheduled \(r.agentValue.shortName) in \(r.projectName) for \(Fmt.clock(at))", false)
+            onMessage?(L10n.t("Scheduled \(r.agentValue.shortName) in \(r.projectName) for \(Fmt.clock(at))", "已排定 \(r.agentValue.shortName) 在 \(Fmt.clock(at)) 启动于 \(r.projectName)"), false)
         } else {
             launch(r)
         }
@@ -89,8 +89,8 @@ final class Launcher: ObservableObject {
             let command = Self.command(cliPath: cliPath, dir: dir, prompt: r.prompt)
             let ok = Self.open(command: command, title: r.projectName, cwd: dir, terminal: terminal)
             DispatchQueue.main.async {
-                self.onMessage?(ok ? "Started \(r.agentValue.shortName) in \((dir as NSString).lastPathComponent)"
-                                   : "Couldn't open a terminal for the new task", !ok)
+                self.onMessage?(ok ? L10n.t("Started \(r.agentValue.shortName) in \((dir as NSString).lastPathComponent)", "已在 \((dir as NSString).lastPathComponent) 启动 \(r.agentValue.shortName)")
+                                   : L10n.t("Couldn't open a terminal for the new task", "无法为新任务打开终端"), !ok)
             }
         }
     }
@@ -134,7 +134,7 @@ final class Launcher: ObservableObject {
     private func start(_ due: [LaunchRequest], now: Date) {
         for r in due {
             if let at = r.startAt, now.timeIntervalSince(at) > 2 * 3600 {
-                onMessage?("Skipped a scheduled \(r.agentValue.shortName) task in \(r.projectName) (missed while away)", true)
+                onMessage?(L10n.t("Skipped a scheduled \(r.agentValue.shortName) task in \(r.projectName) (missed while away)", "跳过了 \(r.projectName) 中排定的 \(r.agentValue.shortName) 任务（离开期间错过）"), true)
             } else {
                 launch(r)
             }

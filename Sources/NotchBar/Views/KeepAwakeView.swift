@@ -19,8 +19,8 @@ struct KeepAwakeView: View {
                         .frame(width: 26, height: 26).contentShape(Circle())
                 }
                 .buttonStyle(CircleIconButtonStyle())
-                .help("Back")
-                Text("Keep awake").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
+                .help(L10n.Common.back)
+                Text(L10n.KeepAwake.title).font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
             } trailing: {
                 EmptyView()
             }
@@ -61,20 +61,20 @@ struct KeepAwakeView: View {
                 Spacer(minLength: 8)
                 if keepAwake.isManual {
                     if !keepAwake.isUnlimited {
-                        Button("+15 min") { keepAwake.extend(minutes: 15) }
+                        Button(L10n.KeepAwake.addMinutes(15)) { keepAwake.extend(minutes: 15) }
                             .buttonStyle(NBButtonStyle(kind: .secondary, compact: true))
                     }
-                    Button("Stop") { keepAwake.stop() }
+                    Button(L10n.Common.stop) { keepAwake.stop() }
                         .buttonStyle(NBButtonStyle(kind: .secondary, compact: true))
                 }
             }
             HStack(spacing: 6) {
-                Text("For").font(.system(size: 12, weight: .medium)).foregroundStyle(Palette.text3)
+                Text(L10n.t("For", "时长")).font(.system(size: 12, weight: .medium)).foregroundStyle(Palette.text3)
                     .padding(.trailing, 2)
                 ForEach(KeepAwake.presets, id: \.self) { m in
-                    pill(m < 60 ? "\(m) min" : "\(m / 60) hr") { keepAwake.start(minutes: m) }
+                    pill(m < 60 ? L10n.t("\(m) min", "\(m) 分钟") : L10n.t("\(m / 60) hr", "\(m / 60) 小时")) { keepAwake.start(minutes: m) }
                 }
-                pill("Until I stop", selected: keepAwake.isUnlimited) { keepAwake.start(minutes: nil) }
+                pill(L10n.t("Until I stop", "直到停止"), selected: keepAwake.isUnlimited) { keepAwake.start(minutes: nil) }
             }
         }
         .padding(14)
@@ -85,18 +85,18 @@ struct KeepAwakeView: View {
 
     private func title(now: Date) -> String {
         if let until = keepAwake.until {
-            return keepAwake.isUnlimited ? "Awake until you stop it" : "Awake, " + KeepAwake.remaining(until: until, now: now)
+            return keepAwake.isUnlimited ? L10n.t("Awake until you stop it", "持续保持唤醒，直到手动停止") : L10n.t("Awake, ", "保持唤醒中，") + KeepAwake.remaining(until: until, now: now)
         }
-        if keepAwake.pausedForBattery { return "Letting it sleep" }
-        if keepAwake.reason == .agents { return "Awake while agents work" }
-        return "Sleeping like normal"
+        if keepAwake.pausedForBattery { return L10n.t("Letting it sleep", "已恢复正常休眠") }
+        if keepAwake.reason == .agents { return L10n.KeepAwake.onWhileAgents }
+        return L10n.t("Sleeping like normal", "按系统正常休眠")
     }
 
     private var subtitle: String {
-        if keepAwake.pausedForBattery { return "Battery's low. Plug in and it'll stay up for your agents." }
-        if keepAwake.reason == .agents { return "It naps again once they're done." }
-        if keepAwake.isManual { return "The screen can still turn off." }
-        return prefs.keepAwake ? "Stays up on its own whenever an agent is working." : "Pick a time to keep it up."
+        if keepAwake.pausedForBattery { return L10n.t("Battery's low. Plug in and it'll stay up for your agents.", "电量较低，插电后将自动为 Agent 保持唤醒。") }
+        if keepAwake.reason == .agents { return L10n.t("It naps again once they're done.", "所有任务完成后自动恢复休眠。") }
+        if keepAwake.isManual { return L10n.t("The screen can still turn off.", "屏幕仍可正常熄灭省电。") }
+        return prefs.keepAwake ? L10n.t("Stays up on its own whenever an agent is working.", "每当有 Agent 工作时自动防止休眠。") : L10n.t("Pick a time to keep it up.", "选择一个保持唤醒时长。")
     }
 
     private func pill(_ label: String, selected: Bool = false, action: @escaping () -> Void) -> some View {
@@ -121,7 +121,7 @@ struct KeepAwakeView: View {
                 .frame(width: 38, height: 38)
                 .background(Circle().fill(lidActive ? green.opacity(0.18) : Palette.surface3))
             VStack(alignment: .leading, spacing: 2) {
-                Text("Keep going with the lid closed").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
+                Text(L10n.KeepAwake.lidClosed).font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
                 lidStatus
             }
             Spacer(minLength: 8)
@@ -142,23 +142,23 @@ struct KeepAwakeView: View {
         if case let .failed(m) = lid.phase {
             Text(m).font(.system(size: 12)).foregroundStyle(.orange)
         } else if lid.phase == .installing {
-            Text("Setting up, check for the password box").font(.system(size: 12)).foregroundStyle(Palette.text3)
+            Text(L10n.KeepAwake.lidSettingUp).font(.system(size: 12)).foregroundStyle(Palette.text3)
         } else if !(prefs.lidClosedAwake && lid.installed) {
-            Text("One switch. Your Mac asks for your password once.").font(.system(size: 12)).foregroundStyle(Palette.text3)
+            Text(L10n.KeepAwake.lidSwitchHint).font(.system(size: 12)).foregroundStyle(Palette.text3)
         } else if hot {
-            Text("Paused, your Mac is running hot").font(.system(size: 12)).foregroundStyle(.orange)
+            Text(L10n.KeepAwake.lidHot).font(.system(size: 12)).foregroundStyle(.orange)
         } else if lidActive {
             HStack(spacing: 6) {
                 Circle().fill(green).frame(width: 7, height: 7)
-                Text("Ready to close the lid").font(.system(size: 12, weight: .semibold)).foregroundStyle(green)
+                Text(L10n.KeepAwake.lidReady).font(.system(size: 12, weight: .semibold)).foregroundStyle(green)
             }
         } else if keepAwake.lidHeld {
             HStack(spacing: 6) {
                 ProgressView().controlSize(.mini)
-                Text("Getting ready, hold the lid a sec").font(.system(size: 12)).foregroundStyle(Palette.text3)
+                Text(L10n.KeepAwake.lidGettingReady).font(.system(size: 12)).foregroundStyle(Palette.text3)
             }
         } else {
-            Text("Kicks in whenever your Mac is kept awake").font(.system(size: 12)).foregroundStyle(Palette.text3)
+            Text(L10n.KeepAwake.lidKicksIn).font(.system(size: 12)).foregroundStyle(Palette.text3)
         }
     }
 
@@ -167,7 +167,7 @@ struct KeepAwakeView: View {
     private var autoCard: some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Stay awake while agents work").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
+                Text(L10n.KeepAwake.autoCardTitle).font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
                 Text(batteryLine).font(.system(size: 12)).foregroundStyle(Palette.text3)
             }
             Spacer(minLength: 8)
@@ -178,10 +178,8 @@ struct KeepAwakeView: View {
     }
 
     private var batteryLine: String {
-        let floor = prefs.awakeBatteryFloor
-        let rule = floor >= 100 ? "only stays up while plugged in" : "keeps going down to \(floor)%"
-        guard let b = KeepAwake.batteryLevel() else { return "Plugged in, so no battery limit" }
-        return (b.pluggedIn ? "Plugged in" : "Battery at \(b.percent)%") + ", " + rule
+        let b = KeepAwake.batteryLevel()
+        return L10n.KeepAwake.batterySummary(pluggedIn: b?.pluggedIn, percent: b?.percent, floor: prefs.awakeBatteryFloor)
     }
 }
 
@@ -200,6 +198,6 @@ struct NotchSwitch: ToggleStyle {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(.isToggle)
-        .accessibilityValue(configuration.isOn ? "On" : "Off")
+        .accessibilityValue(configuration.isOn ? L10n.t("On", "开") : L10n.t("Off", "关"))
     }
 }

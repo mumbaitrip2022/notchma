@@ -539,7 +539,7 @@ struct CIBannerView: View {
                 .foregroundStyle(Palette.text2)
                 .transition(.blurReplace)
         } else {
-            Text("checking \(ci.stages.count) stage\(ci.stages.count == 1 ? "" : "s")")
+            Text(L10n.t("checking \(ci.stages.count) stage\(ci.stages.count == 1 ? "" : "s")", "正在检查 \(ci.stages.count) 个阶段"))
                 .foregroundStyle(Palette.text3)
                 .transition(.blurReplace)
         }
@@ -633,15 +633,15 @@ struct CICard: View {
         }
         .buttonStyle(.plain)
         .onHover { h in withAnimation(.easeOut(duration: 0.14)) { hover = h } }
-        .help("Open this run on GitHub")
+        .help(L10n.t("Open this run on GitHub", "在 GitHub 上打开本次运行"))
     }
 
     private var headline: String {
         switch ci.state {
-        case .waiting: return "Waiting for GitHub"
-        case .running: return "CI running"
-        case .passed: return "All checks passed"
-        case let .failed(job): return "\(job ?? "CI") failed"
+        case .waiting: return L10n.t("Waiting for GitHub", "等待 GitHub")
+        case .running: return L10n.t("CI running", "CI 运行中")
+        case .passed: return L10n.t("All checks passed", "全部检查通过")
+        case let .failed(job): return L10n.t("\(job ?? "CI") failed", "\(job ?? "CI") 失败")
         }
     }
 
@@ -651,7 +651,7 @@ struct CICard: View {
 
     private var caption: String? {
         switch ci.state {
-        case .failed: return ci.failedStep.map { "broke at \($0)" }
+        case .failed: return ci.failedStep.map { L10n.t("broke at \($0)", "在 \($0) 处失败") }
         case .running, .waiting: return ci.step
         default: return nil
         }

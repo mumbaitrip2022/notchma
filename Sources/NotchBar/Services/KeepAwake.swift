@@ -145,15 +145,17 @@ final class KeepAwake: ObservableObject {
 
     // MARK: labels
 
-    /// "1:42 left", "12 min left" or "until you stop it".
+    /// "1:42 left", "12 min left" or "until you stop it" (localized when Chinese is active).
     static func remaining(until: Date, now: Date = Date()) -> String {
-        if until == .distantFuture { return "until you stop it" }
+        if until == .distantFuture { return L10n.KeepAwake.untilStop }
         let mins = max(1, Int((until.timeIntervalSince(now) / 60).rounded(.up)))
-        if mins < 60 { return "\(mins) min left" }
-        return String(format: "%d:%02d left", mins / 60, mins % 60)
+        if mins < 60 { return L10n.KeepAwake.remainingMin(mins) }
+        return L10n.KeepAwake.remainingHM(mins / 60, mins % 60)
     }
 
     static func presetTitle(_ minutes: Int) -> String {
-        minutes < 60 ? "\(minutes) Minutes" : minutes == 60 ? "1 Hour" : "\(minutes / 60) Hours"
+        if minutes < 60 { return L10n.t("\(minutes) Minutes", "\(minutes) 分钟") }
+        if minutes == 60 { return L10n.KeepAwake.preset1h }
+        return L10n.KeepAwake.presetHours(minutes / 60)
     }
 }

@@ -45,7 +45,7 @@ struct ApprovalCard: View {
             }
             Spacer(minLength: 6)
             if approval.risky {
-                Label("Destructive", systemImage: "exclamationmark.triangle.fill")
+                Label(L10n.Approval.destructive, systemImage: "exclamationmark.triangle.fill")
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(Color.danger)
                     .labelStyle(.titleAndIcon)
@@ -53,7 +53,7 @@ struct ApprovalCard: View {
                     .background(Capsule().fill(Color.danger.opacity(0.14)))
             }
             if total > 1 {
-                Text("\(position) of \(total)")
+                Text(L10n.Approval.ofTotal(position, total))
                     .font(.system(size: 11, weight: .semibold))
                     .monospacedDigit()
                     .foregroundStyle(Palette.text2)
@@ -70,11 +70,11 @@ struct ApprovalCard: View {
                 .font(.system(size: 14))
                 .foregroundStyle(Color.success)
             VStack(alignment: .leading, spacing: 1) {
-                Text("Allowed \(approval.timesAllowed)× before")
+                Text(L10n.Approval.allowedBefore(approval.timesAllowed))
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.white)
-                Text(c.agent == .claude ? "Saves a Claude permission rule for \((c.project as NSString).lastPathComponent)"
-                                        : "NotchBar will answer it for you in \((c.project as NSString).lastPathComponent)")
+                Text(c.agent == .claude ? L10n.Approval.saveClaudeRule((c.project as NSString).lastPathComponent)
+                                        : L10n.Approval.notchBarWillAnswer((c.project as NSString).lastPathComponent))
                     .font(.system(size: 11))
                     .foregroundStyle(Palette.text3)
                     .lineLimit(1)
@@ -82,14 +82,14 @@ struct ApprovalCard: View {
             Spacer(minLength: 8)
             Button { decide(.always) } label: {
                 HStack(spacing: 6) {
-                    Text("Always allow ")
+                    Text(L10n.Approval.alwaysAllowPrefix)
                         + Text(c.tool == "WebFetch" ? c.pattern : c.pattern).font(.system(size: 12, weight: .semibold, design: .monospaced))
                     Text("⌃⌥A").font(.system(size: 10.5, weight: .medium)).opacity(0.5)
                 }
                 .lineLimit(1)
             }
             .buttonStyle(NBButtonStyle(kind: .secondary, compact: true))
-            .help("Allow now and stop asking for this in this project")
+            .help(L10n.Approval.alwaysAllowHelp)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 9)
@@ -106,20 +106,20 @@ struct ApprovalCard: View {
                 Button { decide(.trust(minutes: trustMinutes)) } label: {
                     HStack(spacing: 6) {
                         Image(systemName: "checkmark.shield")
-                        Text("Trust \((p as NSString).lastPathComponent) for \(trustMinutes)m")
+                        Text(L10n.Approval.trustProject((p as NSString).lastPathComponent, trustMinutes))
                         Text("⌃⌥T").font(.system(size: 10.5, weight: .medium)).opacity(0.5)
                     }
                     .lineLimit(1)
                 }
                 .buttonStyle(NBButtonStyle(kind: .secondary, compact: true))
-                .help("Allow this, and auto-allow safe commands and in-project edits here for \(trustMinutes) minutes. Destructive commands still ask.")
+                .help(L10n.Approval.trustHelp(trustMinutes))
             }
             if batchCount > 1 {
                 Button(action: allowAll) {
-                    Text("Allow all \(batchCount)").lineLimit(1)
+                    Text(L10n.Approval.allowAll(batchCount)).lineLimit(1)
                 }
                 .buttonStyle(NBButtonStyle(kind: .secondary, compact: true))
-                .help("Allow every pending safe request from this agent")
+                .help(L10n.Approval.allowAllHelp)
             }
             Spacer(minLength: 0)
         }
@@ -135,13 +135,13 @@ struct ApprovalCard: View {
             }
             .buttonStyle(NBButtonStyle(kind: .plain))
             .keyboardShortcut(.cancelAction)
-            .help("Answer this one in \(agent == .cursor ? "Cursor" : "the terminal") instead")
+            .help(L10n.Approval.handBackHelp(agent == .cursor))
 
             Spacer()
 
             Button { decide(.deny) } label: {
                 HStack(spacing: 7) {
-                    Text("Deny")
+                    Text(L10n.Approval.deny)
                     Text("⌃⌥N").font(.system(size: 10.5, weight: .medium)).opacity(0.5)
                 }
             }
@@ -150,7 +150,7 @@ struct ApprovalCard: View {
 
             Button { decide(.allow) } label: {
                 HStack(spacing: 7) {
-                    Text(approval.risky ? "Allow anyway" : "Allow")
+                    Text(approval.risky ? L10n.Approval.allowAnyway : L10n.Approval.allow)
                     Text("⌃⌥Y").font(.system(size: 10.5, weight: .medium)).opacity(0.5)
                 }
             }
@@ -160,14 +160,7 @@ struct ApprovalCard: View {
     }
 
     private var title: String {
-        switch approval.toolName {
-        case "Bash": return "Run this command?"
-        case "Edit", "MultiEdit", "apply_patch": return "Apply this edit?"
-        case "Write": return "Create this file?"
-        case "WebFetch": return "Fetch this page?"
-        case "WebSearch": return "Search the web?"
-        default: return "Allow \(ToolInfo.displayName(approval.toolName))?"
-        }
+        L10n.Approval.title(for: approval.toolName, displayName: ToolInfo.displayName(approval.toolName))
     }
 
     private var subtitle: String {
@@ -224,7 +217,7 @@ struct PreviewBox: View {
                             DiffLine(sign: "+", text: l, color: .success)
                         }
                         if hidden > 0 {
-                            Text("\(hidden) more lines")
+                            Text(L10n.Approval.moreLines(hidden))
                                 .font(.system(size: 11, design: .monospaced))
                                 .foregroundStyle(Palette.text3)
                                 .padding(.top, 4).padding(.leading, 22)

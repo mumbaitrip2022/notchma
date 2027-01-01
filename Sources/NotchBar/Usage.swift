@@ -53,8 +53,8 @@ enum Fmt {
     static func reset(_ date: Date?) -> String {
         guard let date else { return "" }
         let secs = date.timeIntervalSinceNow
-        if secs <= 0 { return "now" }
-        if secs < 3600 { return "in \(Int(secs / 60))m" }
+        if secs <= 0 { return L10n.t("now", "现在") }
+        if secs < 3600 { return L10n.t("in \(Int(secs / 60))m", "\(Int(secs / 60)) 分钟后") }
         if secs < 24 * 3600 {
             let f = DateFormatter(); f.dateFormat = "h:mm a"
             return f.string(from: date)

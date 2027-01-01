@@ -70,7 +70,7 @@ final class CalendarWatcher: ObservableObject {
         let events = eventStore.events(matching: predicate).filter(isRealMeeting)
 
         let current = events.first { $0.startDate <= now && $0.endDate > now }
-        let title = current.map { $0.title?.isEmpty == false ? $0.title! : "a meeting" }
+        let title = current.map { $0.title?.isEmpty == false ? $0.title! : L10n.t("a meeting", "会议") }
         if meeting != title {
             if let ended = meeting, title == nil { onMeetingEnded?(ended) }
             meeting = title
@@ -78,7 +78,7 @@ final class CalendarWatcher: ObservableObject {
         for e in events where e.startDate > now && e.startDate.timeIntervalSince(now) <= 10 * 60 {
             let id = (e.eventIdentifier ?? e.title ?? "") + "\(e.startDate.timeIntervalSince1970)"
             guard warned.insert(id).inserted else { continue }
-            onUpcoming?(e.title?.isEmpty == false ? e.title! : "Meeting", max(1, Int(e.startDate.timeIntervalSince(now) / 60)))
+            onUpcoming?(e.title?.isEmpty == false ? e.title! : L10n.t("Meeting", "会议"), max(1, Int(e.startDate.timeIntervalSince(now) / 60)))
         }
         if warned.count > 200 { warned.removeAll() }
     }

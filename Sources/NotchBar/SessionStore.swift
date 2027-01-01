@@ -197,9 +197,9 @@ final class SessionStore: ObservableObject {
                 s.waitingSince = now; s.attended = false
                 if s.question == nil, let m = s.lastMessage { s.question = Self.openQuestion(in: m) }
                 showBanner(Banner(kind: .waiting, sessionID: sid, agent: agent,
-                                  title: s.question != nil ? "\(s.projectName) has a question 👀" : "\(s.projectName) is waiting on you ✨",
+                                  title: s.question != nil ? L10n.Banner.questionTitle(s.projectName) : L10n.Banner.waitingTitle(s.projectName),
                                   subtitle: s.question.map { "“" + ToolInfo.clip($0, 62) + "”" }
-                                      ?? "\(agent.shortName.lowercased()) is all ears. tap to jump in",
+                                      ?? L10n.Banner.waitingSub(agent.shortName.lowercased()),
                                   important: true))
             }
 
@@ -225,7 +225,7 @@ final class SessionStore: ObservableObject {
                     beginTurn(&s, &t, prompt: text, agent: agent, now: now)
                     needsCodexBaseline = agent == .codex
                     showBanner(Banner(kind: .draft, sessionID: sid, agent: agent,
-                                      title: "Sent your follow-up to \(s.projectName)",
+                                      title: L10n.Banner.followUpSent(s.projectName),
                                       subtitle: ToolInfo.clip(ToolInfo.firstLine(text), 70), action: .expand))
                     break
                 }
@@ -405,14 +405,14 @@ final class SessionStore: ObservableObject {
         let hasDraft = drafts[s.id]?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
         if hasDraft {
             showBanner(Banner(kind: .draft, sessionID: s.id, agent: agent,
-                              title: "\(s.projectName) is done and your next prompt is ready",
+                              title: L10n.Banner.nextPromptReady(s.projectName),
                               subtitle: ToolInfo.clip(ToolInfo.firstLine(drafts[s.id] ?? ""), 60),
                               action: .sendDraft, important: true))
         } else {
             let subject = s.lastMessage.map { ToolInfo.firstLine(Self.plain($0)) }
                 ?? (s.lastPrompt.isEmpty ? agent.name : ToolInfo.firstLine(s.lastPrompt))
             showBanner(Banner(kind: failed ? .failed : .done, sessionID: s.id, agent: agent,
-                              title: failed ? "\(s.projectName) stopped" : "\(s.projectName) is done",
+                              title: failed ? L10n.Banner.stopped(s.projectName) : L10n.Banner.done(s.projectName),
                               subtitle: ToolInfo.clip(subject, 70)))
         }
     }
@@ -496,7 +496,7 @@ final class SessionStore: ObservableObject {
                let other = sessions[c.otherSession] {
                 let name = (f as NSString).lastPathComponent
                 showBanner(Banner(kind: .attention, sessionID: s.id, agent: s.agent,
-                                  title: "Two agents are editing \(name)",
+                                  title: L10n.Banner.twoEditing(name),
                                   subtitle: "\(s.agent.shortName) in \(s.projectName) · \(other.agent.shortName) in \(other.projectName)",
                                   important: true))
             }
@@ -624,11 +624,11 @@ final class SessionStore: ObservableObject {
             let title: String, sub: String
             switch outcome {
             case .typed:
-                title = "Sent to \(s.projectName)"; sub = ToolInfo.clip(ToolInfo.firstLine(text), 70)
+                title = L10n.Banner.sentTo(s.projectName); sub = ToolInfo.clip(ToolInfo.firstLine(text), 70)
             case .pasted:
-                title = "Pasted into \(s.projectName). Press Return to send"; sub = "This terminal can't be typed into directly"
+                title = L10n.t("Pasted into \(s.projectName). Press Return to send", "已粘贴到 \(s.projectName)，按回车发送"); sub = L10n.t("This terminal can't be typed into directly", "此终端不支持直接键入")
             case .copied:
-                title = "Copied. Paste it into \(s.projectName)"; sub = "Grant Accessibility in Settings to paste automatically"
+                title = L10n.Banner.copiedPaste(s.projectName); sub = L10n.Banner.accessibilityToPaste
             }
             self.showBanner(Banner(kind: .draft, sessionID: s.id, agent: s.agent, title: title, subtitle: sub,
                                    action: .jump, important: outcome != .typed))
@@ -769,16 +769,16 @@ final class SessionStore: ObservableObject {
             for threshold in [80.0, 95.0] where w.usedPercent >= threshold && before < threshold {
                 guard once("limit-\(agent.rawValue)-\(w.label)-\(resetKey(w))-\(Int(threshold))") else { continue }
                 showBanner(Banner(kind: .limit(critical: threshold >= 95), sessionID: "", agent: agent,
-                                  title: "\(agent.shortName) \(Self.windowName(w)) limit at \(Int(w.usedPercent))%",
-                                  subtitle: alternativeHint(for: agent) ?? w.resetsAt.map { "Resets \(Fmt.reset($0))" } ?? "",
+                                  title: L10n.Banner.limitAt(agent.shortName, L10n.Usage.windowName(w.label), Int(w.usedPercent)),
+                                  subtitle: alternativeHint(for: agent) ?? w.resetsAt.map { L10n.Banner.resets(Fmt.reset($0)) } ?? "",
                                   action: .expand, important: threshold >= 95))
             }
             // Forecast: at this pace you'll run out within the hour.
             if nudgesEnabled(), let eta = forecast.fullAt(agent, w), eta.timeIntervalSinceNow < 60 * 60,
                once("forecast-\(agent.rawValue)-\(w.label)-\(resetKey(w))") {
                 showBanner(Banner(kind: .limit(critical: false), sessionID: "", agent: agent,
-                                  title: "\(agent.shortName) \(Self.windowName(w)) limit full by \(Fmt.clock(eta)) at this pace",
-                                  subtitle: alternativeHint(for: agent) ?? "Resets \(Fmt.reset(w.resetsAt))",
+                                  title: L10n.Banner.limitFullBy(agent.shortName, L10n.Usage.windowName(w.label), Fmt.clock(eta)),
+                                  subtitle: alternativeHint(for: agent) ?? L10n.Banner.resets(Fmt.reset(w.resetsAt)),
                                   action: .expand))
             }
         }
@@ -794,7 +794,7 @@ final class SessionStore: ObservableObject {
             return (a, 100 - worst)
         }
         guard let best = candidates.max(by: { $0.1 < $1.1 }) else { return nil }
-        return "\(best.0.shortName) still has \(Int(best.1))% left, so send the next task there"
+        return L10n.Banner.alternativeLeft(best.0.shortName, Int(best.1))
     }
 
     /// Limits that are still valid (drops windows whose reset time has passed).
@@ -815,8 +815,8 @@ final class SessionStore: ObservableObject {
         tracking[s.id] = t
         let compact = s.agent == .claude ? "/compact" : (s.agent == .codex ? "/compact" : "")
         showBanner(Banner(kind: .info, sessionID: s.id, agent: s.agent,
-                          title: "\(s.projectName) context is \(Int(pct))% full",
-                          subtitle: compact.isEmpty ? "Consider starting a fresh chat" : "Tap to copy \(compact), or start a fresh session",
+                          title: L10n.Banner.contextFull(s.projectName, Int(pct)),
+                          subtitle: compact.isEmpty ? L10n.Banner.contextFresh : L10n.Banner.contextCopy(compact),
                           action: compact.isEmpty ? .jump : .copyAndJump(compact)))
     }
 
@@ -831,8 +831,8 @@ final class SessionStore: ObservableObject {
                 guard left > 5 * 60, left <= 45 * 60, w.usedPercent < 60,
                       once("useit-\(agent.rawValue)-\(w.label)-\(resetKey(w))") else { continue }
                 showBanner(Banner(kind: .info, sessionID: "", agent: agent,
-                                  title: "\(100 - Int(w.usedPercent))% of \(agent.shortName)'s \(Self.windowName(w)) window unused",
-                                  subtitle: "Resets \(Fmt.reset(reset)). A good moment for tests, refactors or docs",
+                                  title: L10n.Banner.unusedWindow(100 - Int(w.usedPercent), agent.shortName, L10n.Usage.windowName(w.label)),
+                                  subtitle: L10n.Banner.unusedSub(Fmt.reset(reset)),
                                   action: .expand))
             }
         }
@@ -985,7 +985,7 @@ final class SessionStore: ObservableObject {
         let first = digest.first ?? ""
         digest.removeAll()
         showBanner(Banner(kind: .info, sessionID: "", agent: .claude,
-                          title: "While you were in \(context): \(count) update\(count == 1 ? "" : "s")",
+                          title: L10n.Banner.digestTitle(context, count),
                           subtitle: first, action: .expand, important: true))
     }
 
@@ -1053,9 +1053,9 @@ final class SessionStore: ObservableObject {
     private func raise(_ alert: SessionAlert, for s: Session) {
         let title: String
         switch alert {
-        case .stuck: title = "\(s.projectName) may be stuck"
-        case .looping: title = "\(s.projectName) is going in circles"
-        case .failing: title = "\(s.projectName) keeps failing"
+        case .stuck: title = L10n.Banner.alertStuck(s.projectName)
+        case .looping: title = L10n.Banner.alertLooping(s.projectName)
+        case .failing: title = L10n.Banner.alertFailing(s.projectName)
         }
         showBanner(Banner(kind: .attention, sessionID: s.id, agent: s.agent, title: title,
                           subtitle: alert.detail, important: true))

@@ -39,7 +39,7 @@ struct IdleHero: View {
                     .frame(width: 84, height: 48)
                     .contentShape(Rectangle())
                     .onTapGesture { brain.pet() }
-                    .help("Pet \(ledger.petName)")
+                    .help(L10n.Pet.petHelp(ledger.petName))
                 let c = content
                 ReceiptPrinter(content: c, pose: portrait, animate: c.signature != brain.lastPrinted,
                                sound: sounds) { printing in
@@ -80,7 +80,7 @@ struct IdleHero: View {
                 Text(ledger.petName)
                     .font(.system(size: 20, weight: .bold, design: .rounded))
                     .foregroundStyle(.white)
-                Text(ledger.level == 0 ? "egg" : "lvl \(ledger.level)")
+                Text(ledger.level == 0 ? L10n.Pet.egg : L10n.Pet.levelTag(ledger.level))
                     .font(.system(size: 11, weight: .bold, design: .rounded))
                     .monospacedDigit()
                     .foregroundStyle(.black)
@@ -116,14 +116,17 @@ struct IdleHero: View {
                 if st.days >= 2 {
                     HStack(alignment: .firstTextBaseline, spacing: 7) {
                         StreakFlame(days: st.days).frame(width: 14)
-                        (Text("\(st.days) day streak").foregroundStyle(Palette.text2)
-                         + Text(st.skipReady ? "  ·  1 skip left" : "  ·  skip used").foregroundStyle(Palette.text3))
+                        (Text(L10n.Pet.streakDays(st.days)).foregroundStyle(Palette.text2)
+                         + Text(st.skipReady ? L10n.t("  ·  1 skip left", "  ·  剩 1 次豁免") : L10n.t("  ·  skip used", "  ·  本周豁免已用")).foregroundStyle(Palette.text3))
                             .font(.system(size: 12))
                     }
-                    .help("Miss one day a week and the streak keeps going. Gold flame at 30 days.")
+                    .help(L10n.Pet.streakHelp)
                 }
                 if ledger.lifetime.tasks > 0 {
-                    fact("shippingbox", "\(ledger.lifetime.tasks.formatted()) task\(ledger.lifetime.tasks == 1 ? "" : "s") shipped all time")
+                    fact("shippingbox", L10n.t(
+                        "\(ledger.lifetime.tasks.formatted()) task\(ledger.lifetime.tasks == 1 ? "" : "s") shipped all time",
+                        "累计完成 \(ledger.lifetime.tasks.formatted()) 个任务"
+                    ))
                 }
             }
 
@@ -136,20 +139,20 @@ struct IdleHero: View {
                     .transition(.opacity)
             }
             HStack(spacing: 8) {
-                Button(action: post) { Label("Post it", systemImage: "paperplane.fill") }
+                Button(action: post) { Label(L10n.Pet.postIt, systemImage: "paperplane.fill") }
                     .buttonStyle(NBButtonStyle(kind: .primary, compact: true))
-                    .help("Copies the receipt image and opens a post on X. Paste it in with ⌘V")
+                    .help(L10n.Pet.postHelp)
                 Button(action: copy) { Image(systemName: "doc.on.doc") }
                     .buttonStyle(NBButtonStyle(kind: .secondary, compact: true))
-                    .help("Copy the receipt as an image")
+                    .help(L10n.Pet.copyImageHelp)
                 Button(action: save) { Image(systemName: "square.and.arrow.down") }
                     .buttonStyle(NBButtonStyle(kind: .secondary, compact: true))
-                    .help("Save the receipt to your Desktop")
+                    .help(L10n.Pet.saveDesktopHelp)
             }
             if sessionCount > 0 {
                 Button(action: showSessions) {
                     HStack(spacing: 4) {
-                        Text(sessionCount == 1 ? "1 session" : "\(sessionCount) sessions")
+                        Text(L10n.Home.sessionCount(sessionCount))
                         Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold))
                     }
                     .font(.system(size: 11.5, weight: .semibold))
@@ -178,9 +181,9 @@ struct IdleHero: View {
     }
 
     private var xpLine: String {
-        if ledger.level == 0 { return "0 xp. hatches after your first task" }
+        if ledger.level == 0 { return L10n.Pet.xpEgg }
         let next = DayLedger.xpFor(level: ledger.level + 1)
-        return "\(ledger.xp.formatted()) / \(next.formatted()) xp to lvl \(ledger.level + 1)"
+        return L10n.Pet.xpToNext(ledger.xp.formatted(), next.formatted(), ledger.level + 1)
     }
 
     // MARK: wardrobe
@@ -205,7 +208,7 @@ struct IdleHero: View {
                     .onHover { on in
                         brain.preview = on ? (max(level, hat.unlockLevel), hat) : nil
                     }
-                    .help(open ? (hat == .none ? "No hat" : "Wear it") : "Unlocks at lvl \(hat.unlockLevel). Hover to try it on")
+                    .help(open ? (hat == .none ? L10n.Pet.noHat : L10n.Pet.wearIt) : L10n.Pet.hatLockedHelp(hat.unlockLevel))
                 }
             }
             HStack(alignment: .firstTextBaseline, spacing: 7) {
@@ -222,14 +225,14 @@ struct IdleHero: View {
                 guard let n = PetLook.next(after: level) else { return }
                 brain.preview = on ? (n.level, n.outfit ?? PetLook.outfit(level: n.level, wear: ledger.wearing)) : nil
             }
-            .help("Hover to preview it")
+            .help(L10n.Pet.hoverPreviewHelp)
             if let u = PetReveal.latest(level: level) {
                 Button(action: reveal) {
-                    Label(making ? "making it…" : "Show off the \(u.emoji) reveal", systemImage: "film")
+                    Label(making ? L10n.Pet.makingGif : L10n.Pet.showReveal(u.emoji), systemImage: "film")
                 }
                 .buttonStyle(NBButtonStyle(kind: .secondary, compact: true))
                 .disabled(making)
-                .help("Makes a GIF of \(ledger.petName) twirling into \(u.name). Saved to your Desktop and copied, ready to post")
+                .help(L10n.Pet.revealHelp(ledger.petName, u.name))
             }
         }
     }
@@ -241,31 +244,33 @@ struct IdleHero: View {
     }
 
     private func copy() {
-        guard let img = render(), ReceiptExport.copy(img) else { return say("couldn't make the image") }
-        say("copied. paste it anywhere ✨")
+        guard let img = render(), ReceiptExport.copy(img) else { return say(L10n.Pet.copyImgFailed) }
+        say(L10n.Pet.copyImgDone)
     }
 
     private func save() {
         guard let img = render(), let url = ReceiptExport.save(img, day: ledger.today.key) else {
-            return say("couldn't save it")
+            return say(L10n.Pet.saveImgFailed)
         }
         NSWorkspace.shared.activateFileViewerSelecting([url])
-        say("saved to your Desktop")
+        say(L10n.Pet.savedDesktop)
     }
 
     private func post() {
-        guard let img = render(), ReceiptExport.copy(img) else { return say("couldn't make the image") }
+        guard let img = render(), ReceiptExport.copy(img) else { return say(L10n.Pet.postImgFailed) }
         let d = ledger.today
         var bits: [String] = []
-        if d.tasks > 0 { bits.append("\(d.tasks) task\(d.tasks == 1 ? "" : "s")") }
-        if d.files.count > 0 { bits.append("\(d.files.count) files") }
-        if d.testsPassed > 0 { bits.append("\(d.testsPassed) tests passed") }
-        let stats = bits.isEmpty ? "" : " " + bits.joined(separator: ", ") + "."
-        let text = "my AI agents' receipt for today 🧾\(stats) printed by \(ledger.petName), the pet that lives in my notch 🐾\n\nmumbaitrip2022.github.io/notchma"
+        if d.tasks > 0 { bits.append(L10n.t("\(d.tasks) task\(d.tasks == 1 ? "" : "s")", "\(d.tasks) 个任务")) }
+        if d.files.count > 0 { bits.append(L10n.t("\(d.files.count) files", "\(d.files.count) 个文件")) }
+        if d.testsPassed > 0 { bits.append(L10n.t("\(d.testsPassed) tests passed", "\(d.testsPassed) 项测试通过")) }
+        let stats = bits.isEmpty ? "" : " " + bits.joined(separator: L10n.t(", ", "、")) + L10n.t(".", "。")
+        let lead = L10n.Pet.postShareReceipt
+        let tail = L10n.t(" printed by \(ledger.petName), the pet that lives in my notch 🐾", "，由住在刘海里的 \(ledger.petName) 打印 🐾")
+        let text = lead + stats + tail + "\n\nmumbaitrip2022.github.io/notchma"
         var c = URLComponents(string: "https://x.com/intent/post")!
         c.queryItems = [URLQueryItem(name: "text", value: text)]
         if let url = c.url { NSWorkspace.shared.open(url) }
-        say("image copied. press ⌘V in the post 📸")
+        say(L10n.Pet.postImgDone)
     }
 
     /// The outfit reveal GIF for the newest unlock.
@@ -277,10 +282,10 @@ struct IdleHero: View {
             let data = PetReveal.gif(PetReveal.shot(u, name: ledger.petName, wear: ledger.wearing))
             making = false
             guard let data, let url = PetReveal.share(data, name: ledger.petName, unlock: u) else {
-                return say("couldn't make the gif")
+                return say(L10n.Pet.gifFailed)
             }
             NSWorkspace.shared.activateFileViewerSelecting([url])
-            say("saved to Desktop and copied ✨")
+            say(L10n.Pet.gifDone)
         }
     }
 
@@ -333,7 +338,7 @@ struct PetButton: View {
         }
         .buttonStyle(.plain)
         .onHover { hover = $0; if $0 { brain.poke() } }
-        .help(fresh ? "\(ledger.petName) has a fresh receipt for you" : "Today's receipt from \(ledger.petName)")
+        .help(fresh ? L10n.Pet.freshReceiptHelp(ledger.petName) : L10n.Pet.receiptHelp(ledger.petName))
     }
 }
 

@@ -61,7 +61,7 @@ struct UsageStrip: View {
                                 .font(.system(size: 11.5))
                                 .foregroundStyle(Palette.text2)
                             if let eta = forecast(item.0, w) {
-                                Text("full ~" + Fmt.clock(eta))
+                                Text(L10n.Usage.fullAround(Fmt.clock(eta)))
                                     .font(.system(size: 11, weight: .medium))
                                     .foregroundStyle(Color.approval)
                             } else if showResets, let r = w.resetsAt {
@@ -70,9 +70,13 @@ struct UsageStrip: View {
                                     .foregroundStyle(Palette.text3)
                             }
                         }
-                        .help("\(item.0.shortName) \(w.label) limit: \(Int(w.usedPercent))% used"
-                              + (forecast(item.0, w).map { ", full by \(Fmt.clock($0)) at this pace" } ?? "")
-                              + (w.resetsAt.map { ", resets \(Fmt.reset($0))" } ?? ""))
+                        .help(L10n.Usage.limitHelp(
+                            item.0.shortName,
+                            w.label,
+                            Int(w.usedPercent),
+                            forecast(item.0, w).map { Fmt.clock($0) },
+                            w.resetsAt.map { Fmt.reset($0) }
+                        ))
                     }
                 }
             }
@@ -113,7 +117,7 @@ struct ContextMeter: View {
                 .frame(width: max(2, 34 * min(1, percent / 100)))
         }
         .frame(width: 34, height: 3)
-        .help("Context \(Int(percent))% used" + (percent >= 80 ? ", will compact soon" : ""))
+        .help(L10n.Usage.contextHelp(Int(percent)))
     }
 }
 
@@ -162,19 +166,19 @@ struct VitalsRow: View {
                   alert: memAlert,
                   help: memHelp)
             Vital(label: "SSD",
-                  value: SystemMonitor.diskString(system.diskFree) + " free",
+                  value: SystemMonitor.diskString(system.diskFree) + L10n.t(" free", " 可用"),
                   fraction: system.diskTotal > 0 ? 1 - Double(system.diskFree) / Double(system.diskTotal) : 0,
                   bar: diskAlert ?? Color.white.opacity(0.5),
                   alert: diskAlert,
-                  help: "\(SystemMonitor.diskString(system.diskFree)) available of \(SystemMonitor.diskString(system.diskTotal)). \(SystemMonitor.diskString(system.diskFreeNow)) is free right now, plus \(SystemMonitor.diskString(max(0, system.diskFree - system.diskFreeNow))) of caches macOS clears automatically when space is needed")
+                  help: L10n.t("\(SystemMonitor.diskString(system.diskFree)) available of \(SystemMonitor.diskString(system.diskTotal)). \(SystemMonitor.diskString(system.diskFreeNow)) is free right now, plus \(SystemMonitor.diskString(max(0, system.diskFree - system.diskFreeNow))) of caches macOS clears automatically when space is needed", "可用 \(SystemMonitor.diskString(system.diskFree)) / 共 \(SystemMonitor.diskString(system.diskTotal))。当前空闲 \(SystemMonitor.diskString(system.diskFreeNow))，另有 \(SystemMonitor.diskString(max(0, system.diskFree - system.diskFreeNow))) 可自动清理的缓存"))
         }
         .padding(.horizontal, 12)
         .frame(height: 34)
     }
 
     private var cpuHelp: String {
-        guard system.cpuReady else { return "Measuring…" }
-        return "CPU \(Int(system.cpu.rounded()))% of the whole Mac. Agents and the tools they started: \(Int(system.agentCPU.rounded()))% (bright part)"
+        guard system.cpuReady else { return L10n.t("Measuring…", "测量中…") }
+        return L10n.t("CPU \(Int(system.cpu.rounded()))% of the whole Mac. Agents and the tools they started: \(Int(system.agentCPU.rounded()))% (bright part)", "整机 CPU 占用 \(Int(system.cpu.rounded()))%；Agent 及其启动的工具占用 \(Int(system.agentCPU.rounded()))%（高亮部分）")
     }
 
     /// Only critical pressure is coloured — "warning" is everyday life on small-RAM Macs.
@@ -183,11 +187,11 @@ struct VitalsRow: View {
     private var memHelp: String {
         let p: String
         switch system.pressure {
-        case .normal: p = "normal"
-        case .warning: p = "elevated"
-        case .critical: p = "critical, the Mac is short of memory"
+        case .normal: p = L10n.t("normal", "正常")
+        case .warning: p = L10n.t("elevated", "偏高")
+        case .critical: p = L10n.t("critical, the Mac is short of memory", "告急，Mac 内存不足")
         }
-        return "\(SystemMonitor.memString(system.memUsed)) of \(SystemMonitor.memString(system.memTotal)) used (\(SystemMonitor.memString(system.memCompressed)) compressed) · memory pressure \(p)"
+        return L10n.t("\(SystemMonitor.memString(system.memUsed)) of \(SystemMonitor.memString(system.memTotal)) used (\(SystemMonitor.memString(system.memCompressed)) compressed) · memory pressure \(p)", "已用 \(SystemMonitor.memString(system.memUsed)) / \(SystemMonitor.memString(system.memTotal))（压缩 \(SystemMonitor.memString(system.memCompressed))）· 内存压力：\(p)")
     }
 
     private var diskAlert: Color? {

@@ -25,6 +25,7 @@ struct RootView: View {
     let updater: Updater
     let keepAwake: KeepAwake
     let lid: LidGuard
+    @ObservedObject var localQuota: LocalQuotaMonitor
     var actions: NotchActions
     var onSize: (CGSize) -> Void
 
@@ -57,6 +58,10 @@ struct RootView: View {
         }
     }
 
+    private var compactBadges: [CompactQuotaBadge] {
+        prefs.showPet ? localQuota.compactBadges() : []
+    }
+
     private var width: CGFloat {
         switch mode {
         case .expanded: return NotchUI.expandedWidth
@@ -66,7 +71,14 @@ struct RootView: View {
             let wings: CGFloat = ui.hasHardwareNotch ? 112 : 168
             // With a hardware notch the pet needs a little room on each side to walk (and hide behind the camera).
             let petWings: CGFloat = ui.hasHardwareNotch && prefs.showPet ? 88 : 0
-            return base + (showsActivity ? wings : petWings) + 2 * topR
+            let badgeSpace = CompactQuotaBadges.estimatedWidth(for: compactBadges)
+            let idleWings: CGFloat
+            if badgeSpace > 0 {
+                idleWings = ui.hasHardwareNotch ? max(petWings, badgeSpace * 2 + 12) : badgeSpace
+            } else {
+                idleWings = petWings
+            }
+            return base + (showsActivity ? wings : idleWings) + 2 * topR
         }
     }
 
@@ -120,7 +132,7 @@ struct RootView: View {
             switch mode {
             case .expanded:
                 ExpandedView(store: store, ui: ui, prefs: prefs, trust: trust, launcher: launcher, system: system,
-                             pet: pet, updater: updater, keepAwake: keepAwake, lid: lid, actions: actions)
+                             pet: pet, updater: updater, keepAwake: keepAwake, lid: lid, localQuota: localQuota, actions: actions)
                     .transition(.blurReplace)
             case .banner:
                 if let b = store.banner {
@@ -144,7 +156,7 @@ struct RootView: View {
                     .padding(.top, ui.hasHardwareNotch ? ui.bandHeight - 6 : 0)
                     .transition(.blurReplace)
             case .compact:
-                CollapsedView(store: store, ui: ui, pet: pet, keepAwake: keepAwake, lid: lid, showPet: prefs.showPet, showsActivity: showsActivity)
+                CollapsedView(store: store, ui: ui, pet: pet, keepAwake: keepAwake, lid: lid, localQuota: localQuota, showPet: prefs.showPet, showsActivity: showsActivity)
                     .frame(height: ui.bandHeight)
                     .transition(.blurReplace)
             }
@@ -240,7 +252,7 @@ struct BannerView: View {
                         .foregroundStyle(Palette.text3)
                         .lineLimit(1)
                         .contentTransition(.numericText())
-                        .help("Cost is the API-equivalent value; it isn't billed on a Pro/Max plan.")
+                        .help(L10n.Home.bannerCostHelp)
                 }
             }
             Spacer(minLength: 8)
@@ -318,10 +330,10 @@ struct VoiceView: View {
             }
             .frame(width: 36, height: 36)
             VStack(alignment: .leading, spacing: 3) {
-                Text(dictation.state == .finishing ? "Finishing…" : "Listening…")
+                Text(dictation.state == .finishing ? L10n.Status.finishing : L10n.Status.listening)
                     .font(.system(size: 13.5, weight: .semibold))
                     .foregroundStyle(.white)
-                Text(dictation.text.isEmpty ? "Say your next instruction · ⌃⌥V to finish" : dictation.text)
+                Text(dictation.text.isEmpty ? L10n.Status.voiceHint : dictation.text)
                     .font(.system(size: 12))
                     .foregroundStyle(dictation.text.isEmpty ? Palette.text3 : Palette.text2)
                     .lineLimit(2)

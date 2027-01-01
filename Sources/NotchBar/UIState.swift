@@ -48,15 +48,21 @@ final class Prefs: ObservableObject {
         var id: String { rawValue }
         var title: String {
             switch self {
-            case .follow: return "Follow Active Screen"
-            case .main: return "Main Display"
-            case .builtin: return "Built-in Display"
+            case .follow: return L10n.Screen.follow
+            case .main: return L10n.Screen.main
+            case .builtin: return L10n.Screen.builtin
             }
         }
     }
 
     private let d = UserDefaults.standard
 
+    @Published var language: AppLanguage {
+        didSet {
+            d.set(language.rawValue, forKey: "appLanguage")
+            L10n.currentLanguage = language
+        }
+    }
     @Published var screenMode: ScreenMode {
         didSet { d.set(screenMode.rawValue, forKey: "screenMode") }
     }
@@ -125,6 +131,9 @@ final class Prefs: ObservableObject {
     }
 
     init() {
+        let savedLang = AppLanguage(rawValue: d.string(forKey: "appLanguage") ?? "") ?? .system
+        language = savedLang
+        L10n.currentLanguage = savedLang
         screenMode = ScreenMode(rawValue: d.string(forKey: "screenMode") ?? "") ?? .follow
         sounds = d.object(forKey: "sounds") as? Bool ?? true
         cursorApprovals = d.object(forKey: "cursorApprovals") as? Bool ?? false

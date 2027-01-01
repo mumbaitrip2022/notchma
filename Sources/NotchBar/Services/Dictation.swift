@@ -45,7 +45,7 @@ final class Dictation: ObservableObject {
             guard ok else { self.onError?(message); return }
             do { try self.begin() } catch {
                 self.cleanup()
-                self.onError?("Couldn't start listening: \(error.localizedDescription)")
+                self.onError?(L10n.t("Couldn't start listening: \(error.localizedDescription)", "无法开始聆听：\(error.localizedDescription)"))
             }
         }
     }
@@ -76,7 +76,7 @@ final class Dictation: ObservableObject {
             }
             AVCaptureDevice.requestAccess(for: .audio) { granted in
                 DispatchQueue.main.async {
-                    granted ? done(true, "") : done(false, "Allow Microphone access for NotchBar in System Settings › Privacy")
+                    granted ? done(true, "") : done(false, L10n.t("Allow Microphone access for NotchBar in System Settings › Privacy", "请在「系统设置 › 隐私与安全性」中允许 NotchBar 使用麦克风"))
                 }
             }
         }
@@ -85,7 +85,7 @@ final class Dictation: ObservableObject {
     private func begin() throws {
         let rec = SFSpeechRecognizer(locale: Locale.current) ?? SFSpeechRecognizer(locale: Locale(identifier: "en-US"))
         guard let rec, rec.isAvailable else {
-            onError?("Speech recognition isn't available right now")
+            onError?(L10n.t("Speech recognition isn't available right now", "语音识别当前不可用"))
             return
         }
         recognizer = rec

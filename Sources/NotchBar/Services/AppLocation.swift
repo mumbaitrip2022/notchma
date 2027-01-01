@@ -27,10 +27,10 @@ enum AppLocation {
         guard !isInApplications, !isDevBuild else { return false }
         NSApp.activate(ignoringOtherApps: true)
         let alert = NSAlert()
-        alert.messageText = "Move NotchBar to your Applications folder?"
-        alert.informativeText = "NotchBar connects to Claude Code, Codex and Cursor by path, so it needs a permanent home. It will relaunch from Applications."
-        alert.addButton(withTitle: "Move to Applications")
-        alert.addButton(withTitle: "Not Now")
+        alert.messageText = L10n.t("Move NotchBar to your Applications folder?", "将 NotchBar 移到「应用程序」文件夹？")
+        alert.informativeText = L10n.t("NotchBar connects to Claude Code, Codex and Cursor by path, so it needs a permanent home. It will relaunch from Applications.", "NotchBar 通过路径连接 Claude Code、Codex 和 Cursor，需要固定位置；移动后会自动从「应用程序」重新启动。")
+        alert.addButton(withTitle: L10n.t("Move to Applications", "移到应用程序"))
+        alert.addButton(withTitle: L10n.t("Not Now", "稍后"))
         guard alert.runModal() == .alertFirstButtonReturn else { return false }
 
         let fm = FileManager.default
@@ -48,8 +48,8 @@ enum AppLocation {
             }
         }
         let fail = NSAlert()
-        fail.messageText = "Couldn't move NotchBar"
-        fail.informativeText = "Drag NotchBar into your Applications folder, then open it from there."
+        fail.messageText = L10n.t("Couldn't move NotchBar", "无法移动 NotchBar")
+        fail.informativeText = L10n.t("Drag NotchBar into your Applications folder, then open it from there.", "请手动将 NotchBar 拖入「应用程序」文件夹后从那里打开。")
         fail.runModal()
         return false
     }

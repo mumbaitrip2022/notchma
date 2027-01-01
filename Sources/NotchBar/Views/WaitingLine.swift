@@ -10,7 +10,21 @@ struct WaitingLine: View {
 
     /// Casual, human lines. Each one still says exactly one thing: it's your move.
     static func vibes(_ agent: String) -> [String] {
-        [
+        if L10n.isChinese {
+            return [
+                "轮到你啦 ✨",
+                "球传给你了 🎾",
+                "\(agent) 洗耳恭听",
+                "准备好了，不着急",
+                "交给你来定 🎤",
+                "\(agent) 正在悄悄等你",
+                "说一声就开工",
+                "下一步想做什么？",
+                "发条消息继续推进",
+                "有想法？\(agent) 听着呢",
+            ]
+        }
+        return [
             "your move ✨",
             "ball's in your court 🎾",
             "\(agent) is all ears",
@@ -36,12 +50,16 @@ struct WaitingLine: View {
         var lines: [String] = []
         if let q = s.question {
             if q.hasPrefix("Plan ready") {
-                lines += ["the plan is ready, take a look 👀", "\(name) wants your sign off on the plan"]
+                lines += [
+                    L10n.t("the plan is ready, take a look 👀", "方案准备好了，来看看 👀"),
+                    L10n.t("\(name) wants your sign off on the plan", "\(name) 等你确认这个方案"),
+                ]
             } else {
-                lines += ["“\(q)”", "\(name) needs your call on this 👀"]
+                lines += ["“\(q)”", L10n.Status.waitingNeedCall(name)]
             }
         } else if let done = s.lastMessage.flatMap({ ToolInfo.firstLine(SessionStore.plain($0)) }), !done.isEmpty {
-            lines.append("done cooking 🍳 " + ToolInfo.clip(done.prefix(1).lowercased() + done.dropFirst(), 64))
+            let clipped = ToolInfo.clip(done.prefix(1).lowercased() + done.dropFirst(), 64)
+            lines.append(L10n.Status.waitingDoneCooking(clipped))
         }
         return lines + vibes.prefix(4)
     }

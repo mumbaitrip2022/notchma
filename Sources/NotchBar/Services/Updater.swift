@@ -109,7 +109,7 @@ final class Updater: NSObject, ObservableObject {
                 self.defaults.set(Date(), forKey: "updateCheckedAt")
                 guard ok, let r = parsed else {
                     self.phase = .idle
-                    if manual { self.onFailed?("Couldn't reach GitHub. Check your connection") }
+                    if manual { self.onFailed?(L10n.t("Couldn't reach GitHub. Check your connection", "无法连接 GitHub，请检查网络")) }
                     return
                 }
                 if Self.isNewer(r.version, than: self.current) {
@@ -161,13 +161,13 @@ final class Updater: NSObject, ObservableObject {
 
     func install() {
         guard let r = release, !isBusy else { return }
-        guard !AppLocation.isDevBuild else { return fail("Development builds don't self-update. Run make install") }
+        guard !AppLocation.isDevBuild else { return fail(L10n.t("Development builds don't self-update. Run make install", "开发版不会自动更新，请运行 make install")) }
         phase = .downloading(0)
         let s = URLSession(configuration: .ephemeral, delegate: self, delegateQueue: .main)
         session = s
         downloadDone = { [weak self] file, error in
             guard let self else { return }
-            guard let file, error == nil else { return self.fail("Download failed. Try again in a bit") }
+            guard let file, error == nil else { return self.fail(L10n.t("Download failed. Try again in a bit", "下载失败，请稍后重试")) }
             self.phase = .verifying
             DispatchQueue.global(qos: .userInitiated).async {
                 let result = Self.prepare(zip: file, release: r)
@@ -187,32 +187,32 @@ final class Updater: NSObject, ObservableObject {
     /// Off-main: checksum, unzip, and make sure it's really the next NotchBar.
     private static func prepare(zip: URL, release r: Release) -> Result<URL, UpdateError> {
         guard let data = try? Data(contentsOf: zip, options: .mappedIfSafe) else {
-            return .failure(.init(message: "The download is unreadable"))
+            return .failure(.init(message: L10n.t("The download is unreadable", "下载文件无法读取")))
         }
         if let expected = r.sha256 {
             let actual = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
             guard actual == expected.lowercased() else {
-                return .failure(.init(message: "The download didn't match GitHub's checksum, so it wasn't installed"))
+                return .failure(.init(message: L10n.t("The download didn't match GitHub's checksum, so it wasn't installed", "下载文件与 GitHub 校验和不一致，未安装")))
             }
         }
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("NotchBarUpdate-\(UUID().uuidString)")
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         guard Shell.run("/usr/bin/ditto", ["-x", "-k", zip.path, dir.path], timeout: 60)?.ok == true else {
-            return .failure(.init(message: "Couldn't unpack the update"))
+            return .failure(.init(message: L10n.t("Couldn't unpack the update", "无法解压更新包")))
         }
         let app = dir.appendingPathComponent("NotchBar.app")
         guard let info = NSDictionary(contentsOf: app.appendingPathComponent("Contents/Info.plist")),
               info["CFBundleIdentifier"] as? String == Bundle.main.bundleIdentifier,
               info["CFBundleShortVersionString"] as? String == r.version else {
-            return .failure(.init(message: "The download isn't the NotchBar version it claims to be"))
+            return .failure(.init(message: L10n.t("The download isn't the NotchBar version it claims to be", "下载文件与声称的 NotchBar 版本不符")))
         }
         // NotchBar is Apple silicon only: never install something this Mac can't run.
         let archs = Shell.run("/usr/bin/lipo", ["-archs", app.appendingPathComponent("Contents/MacOS/NotchBar").path])?.stdout ?? ""
         guard archs.split(separator: " ").map({ $0.trimmingCharacters(in: .whitespacesAndNewlines) }).contains("arm64") else {
-            return .failure(.init(message: "This version needs a Mac with Apple silicon"))
+            return .failure(.init(message: L10n.t("This version needs a Mac with Apple silicon", "此版本需要 Apple 芯片的 Mac")))
         }
         guard Shell.run("/usr/bin/codesign", ["--verify", "--deep", "--strict", app.path], timeout: 60)?.ok == true else {
-            return .failure(.init(message: "The update's code signature is broken, so it wasn't installed"))
+            return .failure(.init(message: L10n.t("The update's code signature is broken, so it wasn't installed", "更新包代码签名无效，未安装")))
         }
         _ = Shell.run("/usr/bin/xattr", ["-dr", "com.apple.quarantine", app.path])
         return .success(app)
@@ -225,7 +225,7 @@ final class Updater: NSObject, ObservableObject {
             _ = try FileManager.default.replaceItemAt(target, withItemAt: newApp, backupItemName: "NotchBar-previous.app",
                                                       options: [])
         } catch {
-            return fail("Couldn't replace the app here. Download it from the release page instead")
+            return fail(L10n.t("Couldn't replace the app here. Download it from the release page instead", "无法在此位置替换应用，请前往发布页下载"))
         }
         // Show "what's new" after the restart.
         defaults.set(r.version, forKey: "justUpdatedTo")

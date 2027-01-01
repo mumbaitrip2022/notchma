@@ -11,6 +11,7 @@ struct ExpandedView: View {
     @ObservedObject var updater: Updater
     @ObservedObject var keepAwake: KeepAwake
     let lid: LidGuard
+    @ObservedObject var localQuota: LocalQuotaMonitor
     var actions: NotchActions
 
     var body: some View {
@@ -52,8 +53,8 @@ struct ExpandedView: View {
                         .frame(width: 26, height: 26).contentShape(Circle())
                 }
                 .buttonStyle(CircleIconButtonStyle())
-                .help("Back")
-                Text("Today's receipt").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
+                .help(L10n.Common.back)
+                Text(L10n.Home.todayReceipt).font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
             } trailing: {
                 EmptyView()
             }
@@ -72,6 +73,7 @@ struct ExpandedView: View {
 
     @ViewBuilder private var home: some View {
         header
+        LocalQuotaStrip(items: localQuota.items)
         if idle {
             IdleHero(ledger: store.ledger, brain: pet, sessionCount: store.sessions.count, sounds: prefs.sounds,
                      showSessions: { ui.idleShowsSessions = true })
@@ -114,14 +116,14 @@ struct ExpandedView: View {
         let queue = store.queue
         return BandRow(gap: ui.cameraGap) {
             if !queue.isEmpty {
-                Text(ui.hasHardwareNotch ? "\(queue.count) waiting" : "\(queue.count) waiting on you")
+                Text(ui.hasHardwareNotch ? L10n.Home.waitingOnYouShort(queue.count) : L10n.Home.waitingOnYouLong(queue.count))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(.white)
                     .contentTransition(.numericText())
                     .lineLimit(1)
                 if !ui.hasHardwareNotch, let oldest = queue.compactMap(\.waitingSince).min() {
                     TimelineView(.periodic(from: .now, by: 30)) { ctx in
-                        Text("oldest " + Self.age(ctx.date.timeIntervalSince(oldest)))
+                        Text(L10n.Home.oldest(Self.age(ctx.date.timeIntervalSince(oldest))))
                             .font(.system(size: 12))
                             .foregroundStyle(Palette.text3)
                             .lineLimit(1)
@@ -138,15 +140,15 @@ struct ExpandedView: View {
             if !queue.isEmpty {
                 Button { if let s = queue.first { store.jump(to: s.id) } } label: {
                     HStack(spacing: 5) {
-                        Text("Next")
+                        Text(L10n.Home.nextWaiting)
                         if prefs.jumpShortcut && !ui.hasHardwareNotch { Text("⌃⌥J").opacity(0.5) }
                     }
                 }
                 .buttonStyle(NBButtonStyle(kind: .secondary, compact: true))
-                .help("Jump to the oldest thing waiting on you (⌃⌥J)")
+                .help(L10n.Home.jumpToOldestHelp)
             }
             if prefs.installed.isEmpty {
-                Button(action: actions.connect) { Text("Connect") }
+                Button(action: actions.connect) { Text(L10n.Home.connect) }
                     .buttonStyle(NBButtonStyle(kind: .primary, compact: true))
             }
             if let r = updater.release, updater.phase == .available {
@@ -163,7 +165,7 @@ struct ExpandedView: View {
                     .contentShape(Circle())
             }
             .buttonStyle(CircleIconButtonStyle())
-            .help("Start a new agent task")
+            .help(L10n.Home.newTaskHelp)
             Button(action: actions.showMenu) {
                 Image(systemName: "gearshape.fill")
                     .font(.system(size: 11.5, weight: .semibold))
@@ -171,7 +173,7 @@ struct ExpandedView: View {
                     .contentShape(Circle())
             }
             .buttonStyle(CircleIconButtonStyle())
-            .help("Settings")
+            .help(L10n.Common.settings)
         }
         .frame(height: max(ui.bandHeight, 30))
         .padding(.horizontal, 8)
@@ -180,15 +182,15 @@ struct ExpandedView: View {
 
     static func age(_ t: TimeInterval) -> String {
         let m = Int(t / 60)
-        if m < 1 { return "just now" }
-        if m < 60 { return "\(m)m" }
-        return "\(m / 60)h \(m % 60)m"
+        if m < 1 { return L10n.Common.justNow }
+        if m < 60 { return L10n.Home.ageMinutes(m) }
+        return L10n.Home.ageHoursMinutes(m / 60, m % 60)
     }
 
     private var headline: String {
         let w = store.activeCount
-        if w > 0 { return w == 1 ? "1 agent working" : "\(w) agents working" }
-        if !store.sessions.isEmpty { return "All caught up" }
+        if w > 0 { return L10n.Home.agentsWorking(w) }
+        if !store.sessions.isEmpty { return L10n.Home.allCaughtUp }
         return "NotchBar"
     }
 
@@ -263,14 +265,14 @@ struct TrustBar: View {
                 HStack(spacing: 9) {
                     Image(systemName: "checkmark.shield.fill").foregroundStyle(Color.success)
                     Text((item.project as NSString).lastPathComponent).fontWeight(.semibold).foregroundStyle(.white)
-                    Text("is trusted, safe requests are auto-allowed").foregroundStyle(Palette.text2).lineLimit(1)
+                    Text(L10n.t("is trusted, safe requests are auto-allowed", "已临时信任，安全请求将自动放行")).foregroundStyle(Palette.text2).lineLimit(1)
                     Spacer(minLength: 6)
                     TimelineView(.periodic(from: .now, by: 30)) { ctx in
-                        Text("\(max(1, Int(item.until.timeIntervalSince(ctx.date) / 60)))m left")
+                        Text(L10n.Home.minutesLeft(max(1, Int(item.until.timeIntervalSince(ctx.date) / 60))))
                             .monospacedDigit()
                             .foregroundStyle(Palette.text3)
                     }
-                    Button("End") { trust.end(project: item.project) }
+                    Button(L10n.Home.endTrust) { trust.end(project: item.project) }
                         .buttonStyle(NBButtonStyle(kind: .secondary, compact: true))
                 }
                 .font(.system(size: 12))
@@ -301,7 +303,7 @@ struct SessionRow: View {
                     if queued {
                         Circle().fill(dotColor)
                             .frame(width: 6, height: 6)
-                            .help(yourTurn ? "Waiting on you" : "Finished, not reviewed yet")
+                            .help(yourTurn ? L10n.Home.waitingOnYouHelp : L10n.Home.finishedUnreviewedHelp)
                     }
                     Text(session.projectName)
                         .font(.system(size: 13, weight: .semibold))
@@ -357,13 +359,13 @@ struct SessionRow: View {
                             .foregroundStyle(Palette.text2)
                         ProgressRing(fraction: Double(p.done) / Double(max(p.total, 1)), size: 12)
                     }
-                    .help("Step \(min(p.done + 1, p.total)) of \(p.total) in its plan")
+                    .help(L10n.Home.planStepHelp(min(p.done + 1, p.total), p.total))
                 } else if session.status == .done, let cost = session.lastTask?.costUSD, cost > 0 {
                     Text(Fmt.cost(cost))
                         .font(.system(size: 11.5, weight: .medium))
                         .monospacedDigit()
                         .foregroundStyle(Palette.text2)
-                        .help("API-equivalent cost of the last task (not billed on Pro/Max)")
+                        .help(L10n.Home.costHelp)
                 } else {
                     ElapsedLabel(session: session)
                 }
@@ -378,7 +380,7 @@ struct SessionRow: View {
             }
             .buttonStyle(CircleIconButtonStyle())
             .opacity(hover || open ? 1 : 0.35)
-            .help(open ? "Hide details" : "Answer, review and next prompt")
+            .help(open ? L10n.Home.hideDetailsHelp : L10n.Home.answerReviewHelp)
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 9)
@@ -390,7 +392,7 @@ struct SessionRow: View {
         .contentShape(RoundedRectangle(cornerRadius: 15))
         .onHover { h in withAnimation(.easeOut(duration: 0.14)) { hover = h } }
         .onTapGesture(perform: onTap)
-        .help("Jump to \(session.agent == .cursor ? "Cursor" : "its terminal")")
+        .help(L10n.Home.jumpTo(session.agent == .cursor ? "Cursor" : L10n.Home.itsTerminal))
     }
 
     /// Amber: approve something. Blue: your reply. White: finished, not reviewed yet.
@@ -414,9 +416,9 @@ struct SessionRow: View {
             if let item = session.currentPlanItem, (item.activeText ?? item.text) != session.liveLine {
                 bits.append(item.activeText ?? item.text)
             }
-            if session.steps > 0 { bits.append("\(session.steps) step\(session.steps == 1 ? "" : "s")") }
-            if queuedFollowUp { bits.insert("follow-up queued", at: 0) }
-            if session.autoAllowed > 0 { bits.append("\(session.autoAllowed) auto-allowed") }
+            if session.steps > 0 { bits.append(L10n.Home.stepsCount(session.steps)) }
+            if queuedFollowUp { bits.insert(L10n.Home.followUpQueued, at: 0) }
+            if session.autoAllowed > 0 { bits.append(L10n.Home.autoAllowedCount(session.autoAllowed)) }
             if !bits.isEmpty { return bits.joined(separator: " · ") }
         }
         if session.status == .done, let r = session.lastTask {
@@ -490,16 +492,16 @@ struct SessionDetail: View {
             }
 
             HStack(spacing: 8) {
-                Button { actions.openDiff(session.id) } label: { Label("Open diff", systemImage: "plus.forwardslash.minus") }
+                Button { actions.openDiff(session.id) } label: { Label(L10n.Home.openDiff, systemImage: "plus.forwardslash.minus") }
                     .buttonStyle(NBButtonStyle(kind: .secondary, compact: true))
-                    .help("Open the project's uncommitted changes in your editor")
+                    .help(L10n.Home.openDiffHelp)
                 Button {
                     actions.copySummary(session.id)
                     copied = true
                     DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { copied = false }
-                } label: { Label(copied ? "Copied" : "Copy summary", systemImage: copied ? "checkmark" : "doc.on.doc") }
+                } label: { Label(copied ? L10n.Common.copied : L10n.Home.copySummary, systemImage: copied ? "checkmark" : "doc.on.doc") }
                     .buttonStyle(NBButtonStyle(kind: .secondary, compact: true))
-                    .help("Commit-style summary: what it did, files, tests")
+                    .help(L10n.Home.copySummaryHelp)
                 Spacer()
             }
 
@@ -508,12 +510,12 @@ struct SessionDetail: View {
                 HStack(spacing: 8) {
                     Image(systemName: "clock.arrow.circlepath").foregroundStyle(Color.success)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text("Queued, sends when it finishes").font(.system(size: 11, weight: .semibold))
+                        Text(L10n.Home.queuedHeader).font(.system(size: 11, weight: .semibold))
                             .foregroundStyle(Color.success)
                         Text(q).font(.system(size: 12)).foregroundStyle(.white).lineLimit(2)
                     }
                     Spacer(minLength: 6)
-                    Button("Edit") { store.cancelQueued(session.id); focused = true }
+                    Button(L10n.Common.edit) { store.cancelQueued(session.id); focused = true }
                         .buttonStyle(NBButtonStyle(kind: .secondary, compact: true))
                 }
                 .padding(10)
@@ -522,7 +524,7 @@ struct SessionDetail: View {
 
             // Next prompt: queue it while the agent works, or send it now.
             HStack(alignment: .bottom, spacing: 8) {
-                TextField(store.isBusy(session) ? "Follow-up for when it finishes…" : "Next prompt…",
+                TextField(store.isBusy(session) ? L10n.Home.followUpPlaceholder : L10n.Home.nextPromptPlaceholder,
                           text: draft, axis: .vertical)
                     .textFieldStyle(.plain)
                     .font(.system(size: 12.5))
@@ -559,7 +561,7 @@ struct SessionDetail: View {
     }
 
     private var deliveryHint: String {
-        store.isBusy(session) ? "Sends itself the moment it finishes. No copy paste needed"
+        store.isBusy(session) ? L10n.Home.queuedDeliveryHint
             : TerminalJump.deliveryHint(for: session, pasteAllowed: prefs.autoPaste)
     }
 
@@ -567,7 +569,7 @@ struct SessionDetail: View {
         var chips: [String] = []
         if let t = session.testResult { chips.append(t.summary) }
         if !session.editedFiles.isEmpty {
-            chips.append("\(session.editedFiles.count) file\(session.editedFiles.count == 1 ? "" : "s") edited")
+            chips.append(L10n.Home.filesEdited(session.editedFiles.count))
         }
         if session.status == .done, let r = session.lastTask {
             let s = Fmt.receipt(r, includeDuration: false)
@@ -626,12 +628,12 @@ struct EmptyStateView: View {
                 }
             }
             VStack(spacing: 4) {
-                Text("All quiet")
+                Text(L10n.Home.allQuiet)
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(.white)
                 Text(installed.isEmpty
-                     ? "Connect Claude Code, Codex or Cursor from the gear menu."
-                     : "Start an agent with + and it shows up here.")
+                     ? L10n.Home.connectHint
+                     : L10n.Home.startAgentHint)
                     .font(.system(size: 12))
                     .foregroundStyle(Palette.text2)
                     .multilineTextAlignment(.center)
@@ -775,10 +777,10 @@ struct KeepAwakeButton: View {
     }
 
     private var help: String {
-        if keepAwake.pausedForBattery { return "Battery's low, so your Mac can sleep. Plug in to keep your agents going" }
-        if lidReady { return "Keeping your Mac awake. Safe to close the lid" }
-        if let until = keepAwake.until { return "Keeping your Mac awake, " + KeepAwake.remaining(until: until) }
-        if on { return "Keeping your Mac awake while agents work" }
-        return "Keep awake: stay up while agents work, even with the lid closed"
+        if keepAwake.pausedForBattery { return L10n.KeepAwake.btnLowBatteryHelp }
+        if lidReady { return L10n.KeepAwake.btnLidReadyHelp }
+        if let until = keepAwake.until { return L10n.KeepAwake.btnUntilHelp(KeepAwake.remaining(until: until)) }
+        if on { return L10n.KeepAwake.btnAgentsHelp }
+        return L10n.KeepAwake.btnIdleHelp
     }
 }

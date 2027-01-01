@@ -254,10 +254,10 @@ enum PetReveal {
 
         private var caption: some View {
             let u = shot.unlock
-            let title = u.level >= PetLook.maxLevel ? "\(shot.name) ascended \(u.emoji)" : "\(shot.name) unlocked \(u.name) \(u.emoji)"
+            let title = u.level >= PetLook.maxLevel ? L10n.t("\(shot.name) ascended \(u.emoji)", "\(shot.name) 封神 \(u.emoji)") : L10n.t("\(shot.name) unlocked \(u.localizedName) \(u.emoji)", "\(shot.name) 解锁 \(u.localizedName) \(u.emoji)")
             let after = ramp(41, 48)
             return ZStack {
-                Text("something's happening 👀")
+                Text(L10n.t("something's happening 👀", "有好事发生 👀"))
                     .font(.system(size: 15, weight: .semibold, design: .rounded))
                     .foregroundStyle(.white.opacity(0.55))
                     .opacity(1 - ramp(30, 36))
@@ -265,7 +265,7 @@ enum PetReveal {
                     Text(title)
                         .font(.system(size: 19, weight: .bold, design: .rounded))
                         .foregroundStyle(.white)
-                    Text("lvl \(u.level) · the pet that lives in my notch")
+                    Text(L10n.t("lvl \(u.level) · the pet that lives in my notch", "Lv.\(u.level) · 住在刘海里的宠物"))
                         .font(.system(size: 12, weight: .semibold, design: .rounded))
                         .foregroundStyle(.white.opacity(0.45))
                 }

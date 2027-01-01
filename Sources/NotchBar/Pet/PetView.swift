@@ -27,7 +27,7 @@ struct PetView: View {
                 .onDisappear { brain.disappeared() }
                 .onChange(of: stagePx) { _, w in if roams { brain.setStage(w, hidden: hiddenPx) } }
         }
-        .accessibilityLabel("Notch pet")
+        .accessibilityLabel(L10n.t("Notch pet", "刘海宠物"))
     }
 }
 
