@@ -29,6 +29,7 @@ final class NotchController: NSObject {
     let ci = CIWatcher()
     let keepAwake = KeepAwake()
     let lidGuard = LidGuard()
+    let localQuota = LocalQuotaMonitor()
 
     var panel: NotchPanel!
     var panelContentView: NSView? { panel.contentView }
@@ -257,7 +258,7 @@ final class NotchController: NSObject {
             finishTour: { [weak self] in self?.finishTour() },
             setLid: { [weak self] on in self?.setLidMode(on) })
         let root = RootView(store: store, ui: ui, prefs: prefs, trust: store.trust, launcher: launcher,
-                            dictation: dictation, system: system, pet: pet, updater: updater, keepAwake: keepAwake, lid: lidGuard, actions: actions) { [weak self] size in
+                            dictation: dictation, system: system, pet: pet, updater: updater, keepAwake: keepAwake, lid: lidGuard, localQuota: localQuota, actions: actions) { [weak self] size in
             // Never resize the window inside SwiftUI's update pass: that re-enters
             // layout and can swallow the state change that triggered it.
             DispatchQueue.main.async { self?.notchSizeChanged(size) }
@@ -653,7 +654,19 @@ final class NotchController: NSObject {
             self?.store.sessions.values.compactMap { $0.pid > 1 ? $0.pid : nil } ?? []
         }
         Publishers.CombineLatest(ui.$expanded, prefs.$showVitals)
-            .sink { [weak self] expanded, show in self?.system.setLive(expanded && show) }
+            .sink { [weak self] expanded, show in
+                self?.system.setLive(expanded && show)
+                if expanded { self?.localQuota.reload() }
+            }
+            .store(in: &bag)
+        localQuota.$items.removeDuplicates().dropFirst()
+            .sink { [weak self] _ in self?.remeasureSoon() }
+            .store(in: &bag)
+        prefs.$language.removeDuplicates().dropFirst()
+            .sink { [weak self] _ in
+                self?.ui.objectWillChange.send()
+                self?.remeasureSoon()
+            }
             .store(in: &bag)
         // The open panel builds a lot of short-lived views. Once it has been closed a few
         // seconds, hand the freed memory back to macOS instead of keeping it reserved.
@@ -872,41 +885,41 @@ final class NotchController: NSObject {
             menu.addItem(MenuItem("Today's Receipt") { [weak self] in self?.openReceipt() })
         }
         if let r = updater.release {
-            menu.addItem(MenuItem("Update to \(r.version)…") { [weak self] in self?.openUpdate() })
+            menu.addItem(MenuItem(L10n.Menu.updateTo(r.version)) { [weak self] in self?.openUpdate() })
         } else {
-            menu.addItem(MenuItem("Check for Updates…") { [weak self] in
+            menu.addItem(MenuItem(L10n.Menu.checkUpdates) { [weak self] in
                 self?.updater.check(manual: true)
             })
         }
         menu.addItem(keepAwakeMenuItem())
-        menu.addItem(MenuItem("Settings…", key: ",") { [weak self] in self?.openSettings() })
-        menu.addItem(MenuItem("Report a Problem…") { [weak self] in self?.openReport() })
-        menu.addItem(MenuItem("Show Tour") { [weak self] in self?.openTour() })
+        menu.addItem(MenuItem(L10n.Common.settingsEllipsis, key: ",") { [weak self] in self?.openSettings() })
+        menu.addItem(MenuItem(L10n.Settings.reportProblem) { [weak self] in self?.openReport() })
+        menu.addItem(MenuItem(L10n.Settings.showTour) { [weak self] in self?.openTour() })
         menu.addItem(.separator())
 
-        let agentsHeader = NSMenuItem(title: "Agents", action: nil, keyEquivalent: "")
+        let agentsHeader = NSMenuItem(title: L10n.Settings.agents, action: nil, keyEquivalent: "")
         agentsHeader.isEnabled = false
         menu.addItem(agentsHeader)
         for agent in Agent.allCases {
             let on = prefs.installed.contains(agent)
             let item = MenuItem(agent.name) { [weak self] in self?.setHooks(agent, installed: !on) }
             item.state = on ? .on : .off
-            if !on && !Self.agentDetected(agent) { item.toolTip = "Not found on this Mac" }
+            if !on && !Self.agentDetected(agent) { item.toolTip = L10n.Menu.notFoundOnMac }
             menu.addItem(item)
         }
         if !store.trust.active.isEmpty {
             menu.addItem(.separator())
             for t in store.trust.active {
                 let name = (t.project as NSString).lastPathComponent
-                menu.addItem(MenuItem("End trust for \(name)") { [weak self] in self?.store.trust.end(project: t.project) })
+                menu.addItem(MenuItem(L10n.Menu.endTrustFor(name)) { [weak self] in self?.store.trust.end(project: t.project) })
             }
         }
         menu.addItem(.separator())
-        let sounds = MenuItem("Sounds") { [weak self] in self?.prefs.sounds.toggle() }
+        let sounds = MenuItem(L10n.Settings.sounds) { [weak self] in self?.prefs.sounds.toggle() }
         sounds.state = prefs.sounds ? .on : .off
         menu.addItem(sounds)
-        menu.addItem(MenuItem("Quit NotchBar", key: "q") { NSApp.terminate(nil) })
-        let un = MenuItem("Uninstall NotchBar…") { [weak self] in self?.uninstall() }
+        menu.addItem(MenuItem(L10n.Menu.quit, key: "q") { NSApp.terminate(nil) })
+        let un = MenuItem(L10n.Settings.uninstall) { [weak self] in self?.uninstall() }
         un.isAlternate = true          // shows while holding ⌥
         un.keyEquivalentModifierMask = .option
         menu.addItem(un)
@@ -974,7 +987,7 @@ final class NotchController: NSObject {
 
     /// Gear menu › Keep Awake: start, extend or stop a manual session.
     private func keepAwakeMenuItem() -> NSMenuItem {
-        let item = NSMenuItem(title: "Keep Awake", action: nil, keyEquivalent: "")
+        let item = NSMenuItem(title: L10n.Menu.keepAwake, action: nil, keyEquivalent: "")
         let sub = NSMenu()
         sub.autoenablesItems = false
         if let until = keepAwake.until {

@@ -25,6 +25,7 @@ struct RootView: View {
     let updater: Updater
     let keepAwake: KeepAwake
     let lid: LidGuard
+    @ObservedObject var localQuota: LocalQuotaMonitor
     var actions: NotchActions
     var onSize: (CGSize) -> Void
 
@@ -57,6 +58,10 @@ struct RootView: View {
         }
     }
 
+    private var compactBadges: [CompactQuotaBadge] {
+        localQuota.compactBadges()
+    }
+
     private var width: CGFloat {
         switch mode {
         case .expanded: return NotchUI.expandedWidth
@@ -66,7 +71,14 @@ struct RootView: View {
             let wings: CGFloat = ui.hasHardwareNotch ? 112 : 168
             // With a hardware notch the pet needs a little room on each side to walk (and hide behind the camera).
             let petWings: CGFloat = ui.hasHardwareNotch && prefs.showPet ? 88 : 0
-            return base + (showsActivity ? wings : petWings) + 2 * topR
+            let badgeSpace = CompactQuotaBadges.estimatedWidth(for: compactBadges.count)
+            let idleWings: CGFloat
+            if badgeSpace > 0 {
+                idleWings = ui.hasHardwareNotch ? max(petWings, badgeSpace * 2 + 12) : badgeSpace
+            } else {
+                idleWings = petWings
+            }
+            return base + (showsActivity ? wings : idleWings) + 2 * topR
         }
     }
 
@@ -120,7 +132,7 @@ struct RootView: View {
             switch mode {
             case .expanded:
                 ExpandedView(store: store, ui: ui, prefs: prefs, trust: trust, launcher: launcher, system: system,
-                             pet: pet, updater: updater, keepAwake: keepAwake, lid: lid, actions: actions)
+                             pet: pet, updater: updater, keepAwake: keepAwake, lid: lid, localQuota: localQuota, actions: actions)
                     .transition(.blurReplace)
             case .banner:
                 if let b = store.banner {
@@ -144,7 +156,7 @@ struct RootView: View {
                     .padding(.top, ui.hasHardwareNotch ? ui.bandHeight - 6 : 0)
                     .transition(.blurReplace)
             case .compact:
-                CollapsedView(store: store, ui: ui, pet: pet, keepAwake: keepAwake, lid: lid, showPet: prefs.showPet, showsActivity: showsActivity)
+                CollapsedView(store: store, ui: ui, pet: pet, keepAwake: keepAwake, lid: lid, localQuota: localQuota, showPet: prefs.showPet, showsActivity: showsActivity)
                     .frame(height: ui.bandHeight)
                     .transition(.blurReplace)
             }

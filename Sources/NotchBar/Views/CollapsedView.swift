@@ -7,21 +7,33 @@ struct CollapsedView: View {
     let pet: PetBrain
     @ObservedObject var keepAwake: KeepAwake
     @ObservedObject var lid: LidGuard
+    @ObservedObject var localQuota: LocalQuotaMonitor
     let showPet: Bool
     let showsActivity: Bool
     @Environment(\.displayScale) private var displayScale
 
     var body: some View {
         if showPet && !showsActivity {
-            // Nothing running: the pet hangs out in the notch.
+            // Nothing running: the pet hangs out in the notch, with optional local quota badges on the right.
             // Whole device pixels only, so the art stays crisp: 1.5pt on Retina, 2pt on 1x screens.
             let px: CGFloat = ui.bandHeight >= 30 || displayScale < 2 ? 2 : 1.5
-            PetView(brain: pet, pixel: px, roams: true, ground: ui.bandHeight >= 30 ? 1 : 0,
-                    hiddenWidth: ui.hardwareNotchWidth)
-                .padding(.horizontal, 4)
-                .contentShape(Rectangle())
-                .onTapGesture { ui.pinned.toggle() }
-                .transition(.opacity)
+            let badges = localQuota.compactBadges()
+            ZStack {
+                PetView(brain: pet, pixel: px, roams: true, ground: ui.bandHeight >= 30 ? 1 : 0,
+                        hiddenWidth: ui.hardwareNotchWidth)
+                    .padding(.horizontal, 4)
+                    .padding(.trailing, badges.isEmpty ? 0 : CompactQuotaBadges.estimatedWidth(for: badges.count))
+                if !badges.isEmpty {
+                    HStack(spacing: 0) {
+                        Spacer(minLength: 0)
+                        CompactQuotaBadges(badges: badges)
+                    }
+                    .padding(.trailing, 8)
+                }
+            }
+            .contentShape(Rectangle())
+            .onTapGesture { ui.pinned.toggle() }
+            .transition(.opacity)
         } else {
             activity
         }
@@ -68,7 +80,7 @@ struct CollapsedView: View {
                 Image(systemName: "laptopcomputer")
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(Color(red: 0.29, green: 0.87, blue: 0.5))
-                    .help("Safe to close the lid. Your agents keep going")
+                    .help(L10n.Status.safeToCloseLidHelp)
                     .transition(.scale.combined(with: .opacity))
             }
             trailing
@@ -88,8 +100,8 @@ struct CollapsedView: View {
     }
 
     private func ciLine(_ ci: CIStatus) -> String {
-        if case .waiting = ci.state { return "waiting for GitHub" }
-        return ci.step ?? (ci.stages.isEmpty ? "CI running" : "CI \(ci.stages.filter { $0.state == .passed }.count)/\(ci.stages.count)")
+        if case .waiting = ci.state { return L10n.Status.waitingForGitHub }
+        return ci.step ?? (ci.stages.isEmpty ? L10n.Status.ciRunning : L10n.Status.ciProgress(ci.stages.filter { $0.state == .passed }.count, ci.stages.count))
     }
 
     private var focus: Session? {
@@ -100,11 +112,11 @@ struct CollapsedView: View {
 
     private var statusLabel: String {
         if let a = store.approvals.first {
-            return a.risky ? "risky command" : "wants to \(ToolInfo.approvalVerb(a.toolName))"
+            return a.risky ? L10n.Status.riskyCommand : L10n.Status.wantsTo(ToolInfo.approvalVerb(a.toolName))
         }
         guard let s = focus else { return "" }
         if let alert = s.alert { return alert.text.lowercased() }
-        if store.doneFlash && s.status == .done { return "done" }
+        if store.doneFlash && s.status == .done { return L10n.Status.done }
         if s.status.isWorking { return s.compactLine }
         return s.statusText.lowercased()
     }

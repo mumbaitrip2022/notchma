@@ -21,37 +21,56 @@ struct SettingsView: View {
     @State private var axTrusted = Paster.canPaste
 
     private var updateStatus: String {
-        if let r = updater.release { return "NotchBar \(r.version) is available" }
+        if let r = updater.release { return L10n.Settings.updateAvailable(r.version) }
         switch updater.phase {
-        case .checking: return "Checking…"
-        case .upToDate: return "You're on the latest version (\(updater.current))"
+        case .checking: return L10n.Common.checking
+        case .upToDate: return L10n.Settings.upToDate(updater.current)
         case let .failed(m): return m
-        default: return "Version \(updater.current)"
+        default: return L10n.Settings.currentVersion(updater.current)
         }
     }
 
     private var keepAwakeStatus: String {
-        if let until = keepAwake.until { return "On, " + KeepAwake.remaining(until: until) }
-        if keepAwake.pausedForBattery { return "Paused, battery is low" }
-        if keepAwake.reason == .agents { return "On while agents work" }
-        return "Off right now"
+        if let until = keepAwake.until { return L10n.t("On, ", "已开启，") + KeepAwake.remaining(until: until) }
+        if keepAwake.pausedForBattery { return L10n.KeepAwake.pausedBattery }
+        if keepAwake.reason == .agents { return L10n.KeepAwake.onWhileAgents }
+        return L10n.KeepAwake.offNow
     }
 
     var body: some View {
         Form {
-            Section("General") {
-                Picker("Show on", selection: $prefs.screenMode) {
+            Section(L10n.Settings.general) {
+                Picker(L10n.Settings.language, selection: $prefs.language) {
+                    ForEach(AppLanguage.allCases) { Text($0.displayName).tag($0) }
+                }
+                Picker(L10n.Settings.showOn, selection: $prefs.screenMode) {
                     ForEach(Prefs.ScreenMode.allCases) { Text($0.title).tag($0) }
                 }
-                Toggle("Show CPU, memory and disk", isOn: $prefs.showVitals)
-                Toggle("Sounds", isOn: $prefs.sounds)
-                Toggle("Notch pet and daily receipt", isOn: $prefs.showPet)
+                Toggle(L10n.Settings.showVitals, isOn: $prefs.showVitals)
+                Toggle(L10n.Settings.sounds, isOn: $prefs.sounds)
+                Toggle(L10n.Settings.showPet, isOn: $prefs.showPet)
                 if prefs.showPet {
-                    TextField("Pet's name", text: Binding(
+                    TextField(L10n.Settings.petName, text: Binding(
                         get: { ledger.petName },
                         set: { let n = String($0.trimmingCharacters(in: .whitespaces).prefix(14)); if !n.isEmpty { ledger.petName = n.lowercased() } }))
                 }
-                Toggle("Launch at login", isOn: Binding(get: { prefs.launchAtLogin }, set: { prefs.launchAtLogin = $0 }))
+                Toggle(L10n.Settings.launchAtLogin, isOn: Binding(get: { prefs.launchAtLogin }, set: { prefs.launchAtLogin = $0 }))
+            }
+
+            Section {
+                HStack {
+                    Text("Antigravity & Muse")
+                    Spacer()
+                    Button(L10n.Common.openFolder) {
+                        let dir = LocalQuotaMonitor.defaultDirectoryURL()
+                        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+                        NSWorkspace.shared.open(dir)
+                    }
+                }
+            } header: {
+                Text(L10n.Settings.localQuotas)
+            } footer: {
+                Text(L10n.Settings.localQuotasDesc)
             }
 
             Section {
@@ -61,25 +80,25 @@ struct SettingsView: View {
                             AgentGlyph(agent: agent, size: 13)
                             Text(agent.name)
                             if !NotchController.agentDetected(agent) {
-                                Text("not found").font(.caption).foregroundStyle(.secondary)
+                                Text(L10n.Settings.notFound).font(.caption).foregroundStyle(.secondary)
                             }
                         }
                     }
                 }
-                Toggle("Approve Cursor commands in the notch", isOn: $prefs.cursorApprovals)
+                Toggle(L10n.Settings.cursorApprovals, isOn: $prefs.cursorApprovals)
                     .onChange(of: prefs.cursorApprovals) { _, _ in applyCursorMode() }
                     .disabled(!prefs.installed.contains(.cursor))
             } header: {
-                Text("Agents")
+                Text(L10n.Settings.agents)
             } footer: {
-                Text("NotchBar trusts its own hooks in Codex for you, so Codex shows up right away. Cursor sends every shell command through hooks, so with notch approvals on, each one waits for you.")
+                Text(L10n.Settings.agentsFooter)
             }
 
             Section {
-                Toggle("Keep your Mac awake while agents work", isOn: $prefs.keepAwake)
+                Toggle(L10n.Settings.keepAwakeToggle, isOn: $prefs.keepAwake)
                 if lid.isLaptop {
                     HStack {
-                        Toggle("Keep going with the lid closed", isOn: Binding(
+                        Toggle(L10n.KeepAwake.lidClosed, isOn: Binding(
                             get: { prefs.lidClosedAwake && lid.installed }, set: setLid))
                             .disabled(lid.phase == .installing)
                         if lid.phase == .installing { ProgressView().controlSize(.small) }
@@ -87,46 +106,46 @@ struct SettingsView: View {
                     if case let .failed(m) = lid.phase { Text(m).foregroundStyle(.orange) }
                     if lid.installed {
                         HStack {
-                            Text(keepAwake.lidHeld && lid.ready ? "Ready to close the lid" : "Closed-lid helper is set up")
+                            Text(keepAwake.lidHeld && lid.ready ? L10n.KeepAwake.lidReady : L10n.KeepAwake.lidSetUp)
                                 .foregroundStyle(keepAwake.lidHeld && lid.ready ? .green : .secondary)
                             Spacer()
-                            Button("Remove Helper…") {
+                            Button(L10n.KeepAwake.removeHelper) {
                                 setLid(false)
                                 lid.uninstall()
                             }
                         }
                     }
                 }
-                Picker("On battery", selection: $prefs.awakeBatteryFloor) {
-                    ForEach([10, 20, 30, 50], id: \.self) { Text("Keep going down to \($0)%").tag($0) }
-                    Text("Only while plugged in").tag(100)
+                Picker(L10n.Settings.onBattery, selection: $prefs.awakeBatteryFloor) {
+                    ForEach([10, 20, 30, 50], id: \.self) { Text(L10n.Settings.batteryDownTo($0)).tag($0) }
+                    Text(L10n.Settings.onlyPluggedIn).tag(100)
                 }
                 HStack {
                     Text(keepAwakeStatus).foregroundStyle(.secondary)
                     Spacer()
                     if keepAwake.isManual {
-                        Button("Stop") { keepAwake.stop() }
+                        Button(L10n.Common.stop) { keepAwake.stop() }
                     } else {
-                        Menu("Keep Awake For…") {
+                        Menu(L10n.KeepAwake.keepAwakeFor) {
                             ForEach(KeepAwake.presets, id: \.self) { m in
                                 Button(KeepAwake.presetTitle(m)) { keepAwake.start(minutes: m) }
                             }
-                            Button("Until I Stop It") { keepAwake.start(minutes: nil) }
+                            Button(L10n.KeepAwake.untilIStop) { keepAwake.start(minutes: nil) }
                         }
                         .fixedSize()
                     }
                 }
             } header: {
-                Text("Keep Awake")
+                Text(L10n.KeepAwake.title)
             } footer: {
-                Text("Your Mac won't nap mid-task, and the screen can still turn off. With the lid option on, closing the lid doesn't stop your agents either. That part needs a tiny helper, set up once with your password. It only works while NotchBar keeps it going and lets your Mac sleep again within a minute if NotchBar quits. It also backs off when the battery hits your limit or the Mac runs hot.")
+                Text(L10n.Settings.keepAwakeFooter)
             }
 
             Section {
-                Toggle("Auto-allow read-only commands", isOn: $prefs.readOnlyDefaults)
-                Stepper("Trust window: \(prefs.trustMinutes) minutes", value: $prefs.trustMinutes, in: 5...240, step: 5)
+                Toggle(L10n.Settings.autoReadOnly, isOn: $prefs.readOnlyDefaults)
+                Stepper(L10n.Settings.trustWindow(prefs.trustMinutes), value: $prefs.trustMinutes, in: 5...240, step: 5)
                 if rules.rules.isEmpty {
-                    Text("No always-allowed commands yet. You're offered one after approving the same command twice.")
+                    Text(L10n.Settings.noRules)
                         .foregroundStyle(.secondary)
                 } else {
                     ForEach(rules.rules) { rule in
@@ -135,88 +154,91 @@ struct SettingsView: View {
                             Text("\(rule.projectName) · \(Agent(rawValue: rule.agent)?.shortName ?? rule.agent)")
                                 .foregroundStyle(.secondary)
                             Spacer()
-                            Text("used \(rule.uses)×").foregroundStyle(.secondary).monospacedDigit()
-                            Button("Remove") { rules.remove(rule) }
+                            Text(L10n.Settings.usedCount(rule.uses)).foregroundStyle(.secondary).monospacedDigit()
+                            Button(L10n.Common.remove) { rules.remove(rule) }
                         }
                     }
                 }
             } header: {
-                Text("Approvals")
+                Text(L10n.Settings.approvals)
             } footer: {
-                Text("Read-only: git status/diff/log, ls, cat, grep… with no pipes or redirects. Trust windows and rules never cover destructive commands.")
+                Text(L10n.Settings.approvalsFooter)
             }
 
             Section {
-                Toggle("Usage nudges (limit forecast, unused window, full context)", isOn: $prefs.nudges)
-                Toggle("Meeting awareness", isOn: $prefs.calendarAware)
+                Toggle(L10n.Settings.nudges, isOn: $prefs.nudges)
+                Toggle(L10n.Settings.meetingAware, isOn: $prefs.calendarAware)
                     .onChange(of: prefs.calendarAware) { _, on in
                         if on && calendar.access != .granted { calendar.requestAccess { ok in if !ok { prefs.calendarAware = false } } }
                         calendar.check()
                     }
                 if prefs.calendarAware && calendar.access == .denied {
-                    Text("Calendar access is off for NotchBar in System Settings › Privacy & Security › Calendars.")
+                    Text(L10n.Settings.calendarDenied)
                         .foregroundStyle(.orange)
                 }
             } header: {
-                Text("Notifications")
+                Text(L10n.Settings.notifications)
             } footer: {
-                Text("During meetings, only approvals and urgent alerts show; the rest wait in a digest.")
+                Text(L10n.Settings.notificationsFooter)
             }
 
             Section {
-                Toggle("Watch GitHub Actions after an agent pushes", isOn: $prefs.githubCI)
+                Toggle(L10n.Settings.watchCI, isOn: $prefs.githubCI)
                 GitHubConnectRow()
             } header: {
-                Text("GitHub")
+                Text(L10n.Settings.github)
             } footer: {
-                Text("Shows CI for the pushed commit and taps you when it passes or fails. Public repos work as is. Private repos use your GitHub CLI login, which NotchBar borrows and never stores. Only the repo name and commit go to GitHub.")
+                Text(L10n.Settings.githubFooter)
             }
 
             Section {
-                Toggle("Check for updates automatically", isOn: $prefs.autoUpdate)
+                Toggle(L10n.Settings.autoUpdate, isOn: $prefs.autoUpdate)
                 HStack {
                     Text(updateStatus).foregroundStyle(.secondary)
                     Spacer()
                     if updater.release != nil {
-                        Button("See what's new", action: openUpdate)
+                        Button(L10n.Settings.seeWhatsNew, action: openUpdate)
                     } else {
-                        Button("Check now") { updater.check(manual: true) }
+                        Button(L10n.Settings.checkNow) { updater.check(manual: true) }
                             .disabled(updater.phase == .checking)
                     }
                 }
             } header: {
-                Text("Updates")
+                Text(L10n.Settings.updates)
             } footer: {
-                Text("Once a day NotchBar asks GitHub for the latest release. Nothing about you or your code is sent. Updates are checked against GitHub's checksum and their code signature before they're installed.")
+                Text(L10n.Settings.updatesFooter)
             }
 
-            Section("Shortcuts") {
-                Toggle("⌃⌥J  Jump to the next thing waiting on you", isOn: $prefs.jumpShortcut)
-                Toggle("⌃⌥V  Dictate your next prompt", isOn: $prefs.voice)
-                LabeledContent("While a request is waiting", value: "⌃⌥Y allow · ⌃⌥N deny · ⌃⌥A always · ⌃⌥T trust")
+            Section(L10n.Settings.shortcuts) {
+                Toggle(L10n.Settings.shortcutJump, isOn: $prefs.jumpShortcut)
+                Toggle(L10n.Settings.shortcutVoice, isOn: $prefs.voice)
+                LabeledContent(L10n.Settings.whileWaiting, value: L10n.Settings.approvalShortcutsVal)
             }
 
             Section {
-                Picker("Start new tasks in", selection: $prefs.launchTerminal) {
+                Picker(L10n.Settings.startTasksIn, selection: $prefs.launchTerminal) {
                     ForEach(Launcher.availableTerminals, id: \.id) { Text($0.name).tag($0.id) }
                 }
-                Toggle("Paste drafts into the terminal", isOn: $prefs.autoPaste)
+                Toggle(L10n.Settings.autoPaste, isOn: $prefs.autoPaste)
                 HStack {
-                    Text("Accessibility")
+                    Text(L10n.t("Accessibility", "辅助功能"))
                     Spacer()
                     if axTrusted {
-                        Label("Granted", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                        Label(L10n.t("Granted", "已授权"), systemImage: "checkmark.circle.fill").foregroundStyle(.green)
                     } else {
-                        Button("Grant…") {
+                        Button(L10n.t("Grant…", "前往授权…")) {
                             Paster.requestPermission()
                             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { axTrusted = Paster.canPaste }
                         }
                     }
                 }
             } header: {
-                Text("Terminal")
+                Text(L10n.Settings.terminal)
             } footer: {
-                Text("Accessibility lets NotchBar paste drafts (it never presses Return) and raise the right Warp/Ghostty window. Without it, drafts are copied and you paste.")
+                Text(L10n.t(
+                    "Accessibility lets NotchBar paste drafts (it never presses Return) and raise the right Warp/Ghostty window. Without it, drafts are copied and you paste.",
+                    "辅助功能允许 NotchBar 将草稿自动粘贴到终端（绝不自动按回车）并唤起对应窗口；未开启时仅复制，由你手动粘贴。"
+                ))
             }
         }
         .formStyle(.grouped)
@@ -225,9 +247,9 @@ struct SettingsView: View {
                 Text("NotchBar \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")")
                     .foregroundStyle(.secondary)
                 Spacer()
-                Button("Show Tour", action: openTour)
-                Button("Report a Problem…", action: openReport)
-                Button("Uninstall NotchBar…", role: .destructive, action: uninstall)
+                Button(L10n.Settings.showTour, action: openTour)
+                Button(L10n.Settings.reportProblem, action: openReport)
+                Button(L10n.Settings.uninstall, role: .destructive, action: uninstall)
             }
             .padding(.horizontal, 20).padding(.vertical, 10)
             .background(.bar)

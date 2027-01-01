@@ -61,7 +61,7 @@ struct UsageStrip: View {
                                 .font(.system(size: 11.5))
                                 .foregroundStyle(Palette.text2)
                             if let eta = forecast(item.0, w) {
-                                Text("full ~" + Fmt.clock(eta))
+                                Text(L10n.Usage.fullAround(Fmt.clock(eta)))
                                     .font(.system(size: 11, weight: .medium))
                                     .foregroundStyle(Color.approval)
                             } else if showResets, let r = w.resetsAt {
@@ -70,9 +70,13 @@ struct UsageStrip: View {
                                     .foregroundStyle(Palette.text3)
                             }
                         }
-                        .help("\(item.0.shortName) \(w.label) limit: \(Int(w.usedPercent))% used"
-                              + (forecast(item.0, w).map { ", full by \(Fmt.clock($0)) at this pace" } ?? "")
-                              + (w.resetsAt.map { ", resets \(Fmt.reset($0))" } ?? ""))
+                        .help(L10n.Usage.limitHelp(
+                            item.0.shortName,
+                            w.label,
+                            Int(w.usedPercent),
+                            forecast(item.0, w).map { Fmt.clock($0) },
+                            w.resetsAt.map { Fmt.reset($0) }
+                        ))
                     }
                 }
             }

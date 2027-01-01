@@ -80,7 +80,7 @@ struct IdleHero: View {
                 Text(ledger.petName)
                     .font(.system(size: 20, weight: .bold, design: .rounded))
                     .foregroundStyle(.white)
-                Text(ledger.level == 0 ? "egg" : "lvl \(ledger.level)")
+                Text(ledger.level == 0 ? L10n.Pet.egg : L10n.Pet.levelTag(ledger.level))
                     .font(.system(size: 11, weight: .bold, design: .rounded))
                     .monospacedDigit()
                     .foregroundStyle(.black)
@@ -116,14 +116,17 @@ struct IdleHero: View {
                 if st.days >= 2 {
                     HStack(alignment: .firstTextBaseline, spacing: 7) {
                         StreakFlame(days: st.days).frame(width: 14)
-                        (Text("\(st.days) day streak").foregroundStyle(Palette.text2)
-                         + Text(st.skipReady ? "  ·  1 skip left" : "  ·  skip used").foregroundStyle(Palette.text3))
+                        (Text(L10n.Pet.streakDays(st.days)).foregroundStyle(Palette.text2)
+                         + Text(st.skipReady ? L10n.t("  ·  1 skip left", "  ·  剩 1 次豁免") : L10n.t("  ·  skip used", "  ·  本周豁免已用")).foregroundStyle(Palette.text3))
                             .font(.system(size: 12))
                     }
-                    .help("Miss one day a week and the streak keeps going. Gold flame at 30 days.")
+                    .help(L10n.Pet.streakHelp)
                 }
                 if ledger.lifetime.tasks > 0 {
-                    fact("shippingbox", "\(ledger.lifetime.tasks.formatted()) task\(ledger.lifetime.tasks == 1 ? "" : "s") shipped all time")
+                    fact("shippingbox", L10n.t(
+                        "\(ledger.lifetime.tasks.formatted()) task\(ledger.lifetime.tasks == 1 ? "" : "s") shipped all time",
+                        "累计完成 \(ledger.lifetime.tasks.formatted()) 个任务"
+                    ))
                 }
             }
 
@@ -136,20 +139,20 @@ struct IdleHero: View {
                     .transition(.opacity)
             }
             HStack(spacing: 8) {
-                Button(action: post) { Label("Post it", systemImage: "paperplane.fill") }
+                Button(action: post) { Label(L10n.Pet.postIt, systemImage: "paperplane.fill") }
                     .buttonStyle(NBButtonStyle(kind: .primary, compact: true))
-                    .help("Copies the receipt image and opens a post on X. Paste it in with ⌘V")
+                    .help(L10n.Pet.postHelp)
                 Button(action: copy) { Image(systemName: "doc.on.doc") }
                     .buttonStyle(NBButtonStyle(kind: .secondary, compact: true))
-                    .help("Copy the receipt as an image")
+                    .help(L10n.Pet.copyImageHelp)
                 Button(action: save) { Image(systemName: "square.and.arrow.down") }
                     .buttonStyle(NBButtonStyle(kind: .secondary, compact: true))
-                    .help("Save the receipt to your Desktop")
+                    .help(L10n.Pet.saveDesktopHelp)
             }
             if sessionCount > 0 {
                 Button(action: showSessions) {
                     HStack(spacing: 4) {
-                        Text(sessionCount == 1 ? "1 session" : "\(sessionCount) sessions")
+                        Text(L10n.Home.sessionCount(sessionCount))
                         Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold))
                     }
                     .font(.system(size: 11.5, weight: .semibold))
@@ -178,9 +181,9 @@ struct IdleHero: View {
     }
 
     private var xpLine: String {
-        if ledger.level == 0 { return "0 xp. hatches after your first task" }
+        if ledger.level == 0 { return L10n.Pet.xpEgg }
         let next = DayLedger.xpFor(level: ledger.level + 1)
-        return "\(ledger.xp.formatted()) / \(next.formatted()) xp to lvl \(ledger.level + 1)"
+        return L10n.Pet.xpToNext(ledger.xp.formatted(), next.formatted(), ledger.level + 1)
     }
 
     // MARK: wardrobe
@@ -205,7 +208,7 @@ struct IdleHero: View {
                     .onHover { on in
                         brain.preview = on ? (max(level, hat.unlockLevel), hat) : nil
                     }
-                    .help(open ? (hat == .none ? "No hat" : "Wear it") : "Unlocks at lvl \(hat.unlockLevel). Hover to try it on")
+                    .help(open ? (hat == .none ? L10n.Pet.noHat : L10n.Pet.wearIt) : L10n.Pet.hatLockedHelp(hat.unlockLevel))
                 }
             }
             HStack(alignment: .firstTextBaseline, spacing: 7) {

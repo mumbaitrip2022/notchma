@@ -47,7 +47,7 @@ enum Agent: String, CaseIterable, Identifiable {
     }
 
     /// Where "hand back" decisions go.
-    var handBackLabel: String { self == .cursor ? "In Cursor" : "Terminal" }
+    var handBackLabel: String { self == .cursor ? L10n.t("In Cursor", "去 Cursor") : L10n.t("Terminal", "去终端") }
 
     var fallbackBundleIDs: [String] {
         switch self {

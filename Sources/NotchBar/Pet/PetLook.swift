@@ -66,9 +66,9 @@ enum PetLook {
 
     /// The card's "what's next" line.
     static func nextLine(_ level: Int) -> String {
-        if level == 0 { return "hatches when a task finishes 🐣" }
-        guard let n = next(after: level) else { return "fully ascended. just vibes now 🌟" }
-        return "lvl \(n.level) unlocks \(n.name) \(n.emoji)"
+        if level == 0 { return L10n.Pet.nextEgg }
+        guard let n = next(after: level) else { return L10n.Pet.nextMax }
+        return L10n.Pet.nextUnlock(n.level, n.name, n.emoji)
     }
 
     /// Streak days that get a banner.

@@ -23,7 +23,7 @@ struct LauncherView: View {
                         .frame(width: 26, height: 26).contentShape(Circle())
                 }
                 .buttonStyle(CircleIconButtonStyle())
-                Text("New task").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
+                Text(L10n.Launcher.newTask).font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
             } trailing: {
                 EmptyView()
             }
@@ -31,17 +31,17 @@ struct LauncherView: View {
             .padding(.horizontal, 8)
 
             VStack(alignment: .leading, spacing: 12) {
-                row("Project") {
+                row(L10n.Launcher.project) {
                     Menu {
                         ForEach(prefs.recentProjects, id: \.self) { p in
                             Button((p as NSString).lastPathComponent) { project = p }
                         }
                         if !prefs.recentProjects.isEmpty { Divider() }
-                        Button("Choose folder…", action: chooseFolder)
+                        Button(L10n.Launcher.chooseFolder, action: chooseFolder)
                     } label: {
                         HStack(spacing: 6) {
                             Image(systemName: "folder.fill").foregroundStyle(Palette.text2)
-                            Text(project.isEmpty ? "Choose a project" : (project as NSString).lastPathComponent)
+                            Text(project.isEmpty ? L10n.Launcher.chooseProject : (project as NSString).lastPathComponent)
                                 .foregroundStyle(project.isEmpty ? Palette.text3 : .white)
                             Image(systemName: "chevron.up.chevron.down").font(.system(size: 9)).foregroundStyle(Palette.text3)
                         }
@@ -74,14 +74,14 @@ struct LauncherView: View {
                     }
                 }
 
-                row("Options") {
+                row(L10n.Launcher.options) {
                     HStack(spacing: 14) {
-                        Toggle("Own worktree", isOn: $worktree)
-                            .help("Run in a separate git worktree on a new branch, so parallel agents don't collide")
+                        Toggle(L10n.Launcher.ownWorktree, isOn: $worktree)
+                            .help(L10n.Launcher.ownWorktreeHelp)
                             .disabled(Git.root(at: project) == nil)
                         if let reset = nextReset {
-                            Toggle("Start at reset (\(Fmt.clock(reset)))", isOn: $atReset)
-                                .help("Start automatically when \(agent.shortName)'s usage window resets")
+                            Toggle(L10n.t("Start at reset (\(Fmt.clock(reset)))", "重置时启动 (\(Fmt.clock(reset)))"), isOn: $atReset)
+                                .help(L10n.t("Start automatically when \(agent.shortName)'s usage window resets", "在 \(agent.shortName) 额度重置时自动启动"))
                         }
                     }
                     .toggleStyle(.checkbox)
@@ -89,7 +89,7 @@ struct LauncherView: View {
                     .foregroundStyle(Palette.text2)
                 }
 
-                TextField("What should it do?", text: $prompt, axis: .vertical)
+                TextField(L10n.Launcher.promptPlaceholder, text: $prompt, axis: .vertical)
                     .textFieldStyle(.plain)
                     .font(.system(size: 13))
                     .lineLimit(2...6)
@@ -105,7 +105,7 @@ struct LauncherView: View {
                     }
                     Spacer()
                     Button(action: start) {
-                        Text(atReset && nextReset != nil ? "Schedule" : "Start").frame(minWidth: 70)
+                        Text(atReset && nextReset != nil ? L10n.t("Schedule", "定时启动") : L10n.Launcher.start).frame(minWidth: 70)
                     }
                     .buttonStyle(NBButtonStyle(kind: .primary))
                     .disabled(!canStart)

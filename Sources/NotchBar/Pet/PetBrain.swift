@@ -113,11 +113,11 @@ final class PetBrain: ObservableObject {
 
     var moodLine: String {
         switch mood {
-        case .egg: return "still an egg 🥚 warm and cozy"
-        case .happy: return "just ate. vibing 😌"
-        case .content: return "chilling, well fed"
-        case .hungry: return "kinda hungry. feed it a prompt 🍪"
-        case .sleepy: return "sleeping. shh 💤"
+        case .egg: return L10n.Pet.moodEgg
+        case .happy: return L10n.Pet.moodHappy
+        case .content: return L10n.Pet.moodContent
+        case .hungry: return L10n.Pet.moodHungry
+        case .sleepy: return L10n.Pet.moodSleepy
         }
     }
 

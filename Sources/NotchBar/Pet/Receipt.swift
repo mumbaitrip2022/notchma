@@ -20,16 +20,18 @@ struct ReceiptContent: Equatable {
     static func make(day: DayLedger.Day, number: Int, petName: String, streak: Int, now: Date = Date()) -> ReceiptContent {
         var l: [Line] = []
         l.append(.title("NOTCHBAR"))
-        l.append(.center("agent receipt"))
+        l.append(.center(L10n.t("agent receipt", "今日 Agent 小票")))
         l.append(.gap)
-        l.append(.row(String(format: "#%04d", number), Self.date.string(from: now).uppercased()))
-        l.append(.row("served by \(petName)", Self.time.string(from: now).lowercased()))
+        let dateStr = L10n.isChinese ? Self.zhDate.string(from: now) : Self.date.string(from: now).uppercased()
+        let timeStr = L10n.isChinese ? Self.zhTime.string(from: now) : Self.time.string(from: now).lowercased()
+        l.append(.row(String(format: "#%04d", number), dateStr))
+        l.append(.row(L10n.Pet.servedBy(petName), timeStr))
         l.append(.rule)
 
         if day.tasks == 0 && day.isEmpty {
             l.append(.gap)
-            l.append(.center("no orders yet today"))
-            l.append(.center("\(petName) is waiting for a prompt"))
+            l.append(.center(L10n.Pet.noOrders))
+            l.append(.center(L10n.Pet.waitingPrompt(petName)))
             l.append(.gap)
         } else {
             for (agent, secs) in day.agentTime { l.append(.row(agent.name.uppercased(), Self.duration(secs))) }
@@ -37,48 +39,61 @@ struct ReceiptContent: Equatable {
             func add(_ label: String, _ n: Int, _ text: String? = nil) {
                 if n > 0 { l.append(.row(label, text ?? n.formatted())) }
             }
-            add("tasks shipped", day.tasks)
-            add("files touched", day.files.count)
+            add(L10n.Pet.tasksShipped, day.tasks)
+            add(L10n.Pet.filesTouched, day.files.count)
             if day.added + day.removed > 0 {
-                l.append(.row("lines", "+\(day.added.formatted())  −\(day.removed.formatted())"))
+                l.append(.row(L10n.Pet.lines, "+\(day.added.formatted())  −\(day.removed.formatted())"))
             }
-            add("commands run", day.commands)
+            add(L10n.Pet.commandsRun, day.commands)
             if day.testsPassed + day.testsFailed > 0 {
-                l.append(.row("tests", day.testsFailed > 0 ? "\(day.testsPassed) ✓  \(day.testsFailed) ✗" : "\(day.testsPassed.formatted()) ✓"))
+                l.append(.row(L10n.Pet.tests, day.testsFailed > 0 ? "\(day.testsPassed) ✓  \(day.testsFailed) ✗" : "\(day.testsPassed.formatted()) ✓"))
             }
             if day.allowed + day.denied > 0 {
-                l.append(.row("you approved", day.denied > 0 ? "\(day.allowed)  denied \(day.denied)" : "\(day.allowed)"))
+                l.append(.row(L10n.Pet.youApproved, day.denied > 0 ? L10n.t("\(day.allowed)  denied \(day.denied)", "\(day.allowed) 通过 / \(day.denied) 拒绝") : "\(day.allowed)"))
             }
-            add("auto approved", day.autoAllowed)
-            add("tokens", day.tokens, Fmt.tokens(day.tokens))
+            add(L10n.t("auto approved", "自动放行"), day.autoAllowed)
+            add(L10n.Pet.tokens, day.tokens, Fmt.tokens(day.tokens))
             l.append(.rule)
             if let cost = day.cost, cost > 0 {
-                l.append(.bold("TOTAL", String(format: "$%.2f", cost)))
-                l.append(.center("api value. your plan covers it"))
+                l.append(.bold(L10n.Pet.total, String(format: "$%.2f", cost)))
+                l.append(.center(L10n.t("api value. your plan covers it", "按 API 折算，订阅套餐内不另收费")))
             } else {
-                l.append(.bold("TOTAL", "\(day.tasks) task\(day.tasks == 1 ? "" : "s")"))
+                l.append(.bold(L10n.Pet.total, L10n.t("\(day.tasks) task\(day.tasks == 1 ? "" : "s")", "\(day.tasks) 项任务")))
             }
             l.append(.rule)
-            if let p = day.topProject { l.append(.row("top project", ToolInfo.clip(p, 18))) }
-            if day.longest >= 60 { l.append(.row("longest task", Self.duration(day.longest))) }
-            if streak >= 2 { l.append(.row("streak", "🔥 \(streak) days")) }
-            if streak >= 100 { l.append(.center("★ ★ century club ★ ★")) }
-            else if streak >= 30 { l.append(.center("★ golden streak ★")) }
+            if let p = day.topProject { l.append(.row(L10n.Pet.topProject, ToolInfo.clip(p, 18))) }
+            if day.longest >= 60 { l.append(.row(L10n.Pet.longestTask, Self.duration(day.longest))) }
+            if streak >= 2 { l.append(.row(L10n.Pet.streak, L10n.Pet.streakVal(streak))) }
+            if streak >= 100 { l.append(.center(L10n.t("★ ★ century club ★ ★", "★ ★ 百日成就 ★ ★"))) }
+            else if streak >= 30 { l.append(.center(L10n.t("★ golden streak ★", "★ 金色连胜 ★"))) }
         }
         l.append(.gap)
         l.append(.barcode(day.signature))
         l.append(.gap)
         l.append(.center(quip(day: day, petName: petName, now: now)))
-        l.append(.center("thank you for shipping"))
+        l.append(.center(L10n.Pet.thankYou))
         l.append(.gap)
         l.append(.center("mumbaitrip2022.github.io/notchma"))
-        return ReceiptContent(lines: l, number: number, signature: day.signature + petName + "\(streak)")
+        return ReceiptContent(lines: l, number: number, signature: day.signature + petName + "\(streak)" + (L10n.isChinese ? "zh" : "en"))
     }
 
     /// One line that sums up the day, picked from what actually happened.
     static func quip(day: DayLedger.Day, petName: String, now: Date) -> String {
         let hour = Calendar.current.component(.hour, from: now)
         let top = day.agentTime.first?.agent.shortName.lowercased()
+        if L10n.isChinese {
+            if day.tasks == 0 { return hour < 12 ? "新的一天，\(petName) 准备好了" : "\(petName) 有点饿了 🍪" }
+            if day.testsFailed > day.testsPassed && day.testsFailed > 0 { return "今天测试有点难缠 💀" }
+            if hour >= 1 && hour < 5 { return "熬夜写代码辛苦了，早点休息 🌙" }
+            if day.denied >= 3 { return "今天拒绝了 \(day.denied) 次，很有原则 💅" }
+            if day.added >= 1000 { return "净增千行代码，火力全开 🎬" }
+            if day.testsPassed >= 50 { return "测试全绿，稳稳拿捏 ✅" }
+            if day.agentTime.count >= 2 { return "多个 Agent 齐上阵 🤝" }
+            if (day.cost ?? 0) >= 20 { return "今天算力拉满 💸" }
+            if day.tasks >= 15 { return "今天产出爆棚 🚀" }
+            if let top { return "今天 \(top) 扛了大旗" }
+            return "扎实的一天，\(petName) 点赞 ✨"
+        }
         if day.tasks == 0 { return hour < 12 ? "fresh day. \(petName) is ready" : "\(petName) is starving fr 🍪" }
         if day.testsFailed > day.testsPassed && day.testsFailed > 0 { return "tests were not testing today 💀" }
         if hour >= 1 && hour < 5 { return "late night bestie. touch grass 🌙" }
@@ -98,10 +113,16 @@ struct ReceiptContent: Equatable {
     }
 
     private static let date: DateFormatter = {
-        let f = DateFormatter(); f.dateFormat = "EEE d MMM yyyy"; return f
+        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "EEE d MMM yyyy"; return f
     }()
     private static let time: DateFormatter = {
-        let f = DateFormatter(); f.dateFormat = "h:mm a"; return f
+        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "h:mm a"; return f
+    }()
+    private static let zhDate: DateFormatter = {
+        let f = DateFormatter(); f.locale = Locale(identifier: "zh_CN"); f.dateFormat = "yyyy年M月d日 EEE"; return f
+    }()
+    private static let zhTime: DateFormatter = {
+        let f = DateFormatter(); f.dateFormat = "HH:mm"; return f
     }()
 }
 
