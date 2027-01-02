@@ -147,6 +147,7 @@ final class LocalQuotaMonitor: ObservableObject {
         let path: String
     }
     private var dirWatch: Watch?
+    private var parentWatch: Watch?
     private var fileWatches: [String: Watch] = [:]
     private static let maxQuotaFileSize = 1_000_000
     private static let quotaFiles = ["antigravity.json", "muse.json"]
@@ -171,6 +172,8 @@ final class LocalQuotaMonitor: ObservableObject {
     private func cancelWatchers() {
         dirWatch?.source.cancel()
         dirWatch = nil
+        parentWatch?.source.cancel()
+        parentWatch = nil
         for w in fileWatches.values { w.source.cancel() }
         fileWatches.removeAll()
     }
@@ -197,16 +200,30 @@ final class LocalQuotaMonitor: ObservableObject {
         items = Self.loadAll(in: directoryURL, now: now)
     }
 
-    /// Watches the quotas folder (or its parent while the folder is gone) for entry changes,
-    /// plus each quota file's inode for in-place content edits. Re-arms after delete/recreate.
+    /// Watches the parent folder for the quotas folder appearing, disappearing, or being replaced,
+    /// the quotas folder itself for file entry changes, and each quota file's inode for in-place
+    /// edits. Watching the parent permanently makes re-arming reliable even if the old folder's
+    /// kqueue source never reports its own deletion.
     private func refreshWatchers() {
         let dirPath = directoryURL.path
+        let parentPath = directoryURL.deletingLastPathComponent().path
         let dirExists = isDirectory(dirPath)
-        let watchPath = dirExists ? dirPath : directoryURL.deletingLastPathComponent().path
-        if let inode = Self.inode(ofPath: watchPath) {
-            if dirWatch?.path != watchPath || dirWatch?.inode != inode {
+
+        // Always keep a watch on the parent so a deleted and recreated quotas folder is noticed.
+        if let inode = Self.inode(ofPath: parentPath) {
+            if parentWatch?.inode != inode || parentWatch?.path != parentPath {
+                parentWatch?.source.cancel()
+                parentWatch = makeWatch(path: parentPath, inode: inode)
+            }
+        } else {
+            parentWatch?.source.cancel()
+            parentWatch = nil
+        }
+
+        if dirExists, let inode = Self.inode(ofPath: dirPath) {
+            if dirWatch?.inode != inode || dirWatch?.path != dirPath {
                 dirWatch?.source.cancel()
-                dirWatch = makeWatch(path: watchPath, inode: inode)
+                dirWatch = makeWatch(path: dirPath, inode: inode)
             }
         } else {
             dirWatch?.source.cancel()
